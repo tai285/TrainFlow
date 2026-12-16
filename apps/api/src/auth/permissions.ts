@@ -76,5 +76,5 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
     'payment:write',
     'report:finance',
   ],
-  TRAINER: ['session:read', 'attendance:read', 'attendance:write'],
+  TRAINER: ['dashboard:read', 'session:read', 'attendance:read', 'attendance:write'],
 };

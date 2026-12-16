@@ -9,7 +9,7 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 
 ## Status
 - Phase 0: requirements, ADRs, ERD (done)
-- Phase 1: API foundation: Prisma schema, seed, login/logout/me, RBAC guards (in progress)
+- Phase 1: API foundation (Prisma schema, seed, login/logout/me, RBAC guards) and web login + role-aware dashboard shell (done)
 
 ## Repository layout
 ```
@@ -27,6 +27,7 @@ pnpm install
 pnpm --filter api exec prisma migrate deploy
 pnpm --filter api exec prisma db seed
 pnpm --filter api start:dev     # http://localhost:4000/api/v1/health
+pnpm --filter web dev           # http://localhost:3000 (proxies /api/v1 to the API)
 ```
 
 Demo users (local seed data only): `admin@`, `ops@`, `manager@`, `finance@`, `trainer@` + `trainflow.test`. The shared demo password is the `DEMO_PASSWORD` constant in `apps/api/prisma/seed.ts`.

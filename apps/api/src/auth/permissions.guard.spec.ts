@@ -59,6 +59,12 @@ describe('role matrix (business rules)', () => {
     }
   });
 
+  it('every role can open the dashboard it lands on after login', () => {
+    for (const perms of Object.values(ROLE_PERMISSIONS)) {
+      expect(perms).toContain('dashboard:read');
+    }
+  });
+
   it('TRAINER has no finance or company access', () => {
     const t = ROLE_PERMISSIONS.TRAINER;
     expect(t.some((p) => p.startsWith('invoice') || p.startsWith('payment') || p.startsWith('company'))).toBe(false);
