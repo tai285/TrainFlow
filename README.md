@@ -5,18 +5,45 @@ AI-assisted training operations platform for a fictional professional training p
 > Portfolio project. Not an official HRD Corp platform.
 
 ## Stack
-Next.js · NestJS · TypeScript · PostgreSQL · Prisma · Redis · BullMQ · Docker Compose
+Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ · Docker Compose
 
 ## Status
-Phase 0 (foundation and decisions). See `docs/`.
+- Phase 0: requirements, ADRs, ERD (done)
+- Phase 1: API foundation: Prisma schema, seed, login/logout/me, RBAC guards (in progress)
 
 ## Repository layout
 ```
-apps/      web (Next.js), api (NestJS), worker (BullMQ)
+apps/      web (Next.js, later), api (NestJS), worker (BullMQ, later)
 packages/  shared code
 docs/      requirements, architecture, ADRs, database
+scripts/   helper scripts
 ```
 
+## Run locally
+```bash
+cp .env.example .env            # local placeholders only
+docker compose up -d --wait     # Postgres + Redis
+pnpm install
+pnpm --filter api exec prisma migrate deploy
+pnpm --filter api exec prisma db seed
+pnpm --filter api start:dev     # http://localhost:4000/api/v1/health
+```
+
+Demo users (local seed data only): `admin@`, `ops@`, `manager@`, `finance@`, `trainer@` + `trainflow.test`. The shared demo password is the `DEMO_PASSWORD` constant in `apps/api/prisma/seed.ts`.
+
+## Tests
+Tests run inside WSL (Ubuntu), with Postgres from Docker reachable on localhost:
+
+```bash
+wsl bash scripts/wsl-test.sh
+```
+
+## API conventions
+- Prefix `/api/v1`. Success: `{ "success": true, "data": ... }`. Error: `{ "success": false, "error": { "code", "message", "details?" } }`.
+- Every route requires login unless marked `@Public()`. Permissions are enforced by `@RequirePermissions(...)` on the backend.
+
 ## Docs
+- [Business requirements](docs/requirements/business-requirements.md)
+- [ERD](docs/database/erd.md)
 - [Solution proposals](docs/architecture/solution-proposals.md)
 - ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md)
