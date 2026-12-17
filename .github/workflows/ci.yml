@@ -1,0 +1,53 @@
+# CI runs the same command as local development: `pnpm verify`
+# (lint, typecheck, build, unit tests, e2e tests). Only database setup happens around it.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: trainflow
+          POSTGRES_PASSWORD: trainflow
+          POSTGRES_DB: trainflow
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U trainflow -d trainflow"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Local-style environment (placeholders only, no secrets)
+        run: cp .env.example .env
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare database
+        run: |
+          pnpm --filter api exec prisma generate
+          pnpm --filter api exec prisma migrate deploy
+          pnpm --filter api exec prisma db seed
+      - run: pnpm verify
