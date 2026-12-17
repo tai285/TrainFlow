@@ -18,11 +18,11 @@ Last updated: 2026-12-17.
 | Customer notes | Not started | |
 | Participants API (CRUD, duplicate detection, history) | Tested | e2e |
 | Participants CSV import | Not started | Needs queue |
-| Participants UI | Not started | |
+| Participants UI | Implemented | List, search, filter, create/edit, activate/deactivate. Form validated in code; not yet exercised in browser |
 | Courses + categories API | Tested | e2e (integer-sen validation, archive rules) |
-| Courses UI | Not started | |
+| Courses UI | Verified | Browser: validation errors, create (RM 1250.50 stored as 125050 sen), list |
 | Trainers API (profile, leave, availability search, conflicts, workload) | Tested | e2e incl. concurrent assignment: exactly 1 wins |
-| Trainers UI | Not started | |
+| Trainers UI | Implemented | List, search, filter, create/edit, activate/deactivate; page loads in browser, form not yet exercised |
 | Training sessions API (state machine, capacity, trainer assignment, cascade cancel, trainer-scoped view) | Tested | e2e |
 | Sessions UI | Not started | |
 | Enrolments API (duplicate, capacity, waitlist, cancel, promote) | Tested | e2e incl. 10 parallel requests into 3 seats -> exactly 3 succeed |
@@ -43,7 +43,7 @@ Last updated: 2026-12-17.
 | GitHub Actions | Not started | Now permitted by project owner (see CLAUDE.md) |
 | `pnpm verify` script | Not started | |
 | Playwright / RTL tests | Not started | |
-| Seed data (rich demo dataset) | In progress | 6 role users + 1 trainer profile only |
+| Seed data (rich demo dataset) | In progress | 6 role users, 1 trainer profile, 5 course categories only |
 | Env var validation | Not started | |
 
 ## Decisions

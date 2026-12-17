@@ -81,6 +81,11 @@ async function main() {
     });
   }
 
+  // Course categories are reference data every environment needs (courses require one).
+  for (const name of ['Office Productivity', 'Data & Analytics', 'Leadership & Management', 'Finance & Compliance', 'Workplace Safety']) {
+    await prisma.courseCategory.upsert({ where: { name }, update: {}, create: { name } });
+  }
+
   console.log(
     `Seeded ${PERMISSIONS.length} permissions, ${ROLE_NAMES.length} roles, ${DEMO_USERS.length} demo users.`,
   );

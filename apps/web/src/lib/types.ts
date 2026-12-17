@@ -50,3 +50,50 @@ export interface AuditEntry {
   createdAt: string;
   user: { fullName: string; role: { name: string } } | null;
 }
+
+export interface Participant {
+  id: string;
+  reference: string;
+  companyId: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  status: "ACTIVE" | "INACTIVE";
+  company?: { id: string; name: string; reference: string };
+}
+
+export interface CourseCategory {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+export interface Course {
+  id: string;
+  reference: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  description: string | null;
+  objectives: string | null;
+  durationDays: number;
+  feeSen: number;
+  minParticipants: number;
+  maxParticipants: number;
+  status: "ACTIVE" | "ARCHIVED";
+  category?: { id: string; name: string };
+}
+
+export interface Trainer {
+  id: string;
+  reference: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  expertise: string[];
+  qualifications: string | null;
+  dailyRateSen: number;
+  status: "ACTIVE" | "INACTIVE";
+}
