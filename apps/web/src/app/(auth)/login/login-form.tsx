@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Field } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api, ApiError } from "@/lib/api-client";
 
 export function LoginForm() {
   const router = useRouter();
@@ -15,68 +19,43 @@ export function LoginForm() {
 
     const form = new FormData(e.currentTarget);
     try {
-      // Same-origin call: next.config.ts rewrites /api/v1/* to the NestJS API.
-      const res = await fetch("/api/v1/auth/login", {
+      await api("/auth/login", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
+        body: { email: form.get("email"), password: form.get("password") },
       });
-      const body = await res.json();
-      if (!res.ok) {
-        setError(
-          body?.error?.code === "VALIDATION_ERROR"
-            ? "Enter a valid email and password."
-            : (body?.error?.message ?? "Sign in failed."),
-        );
-        return;
-      }
       router.replace("/dashboard");
       router.refresh();
-    } catch {
-      setError("Cannot reach the server. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === "VALIDATION_ERROR"
+          ? "Enter a valid email and password."
+          : err instanceof Error
+            ? err.message
+            : "Sign in failed.",
+      );
     } finally {
       setPending(false);
     }
   }
 
-  const input =
-    "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-950";
-
   return (
     <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
-      <div>
-        <label htmlFor="email" className="text-sm font-medium">
-          Email
-        </label>
-        <input id="email" name="email" type="email" autoComplete="username" required className={input} />
-      </div>
-      <div>
-        <label htmlFor="password" className="text-sm font-medium">
-          Password
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className={input}
-        />
-      </div>
+      <Field id="email" label="Email">
+        <Input id="email" name="email" type="email" autoComplete="username" required />
+      </Field>
+      <Field id="password" label="Password">
+        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+      </Field>
 
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-      >
+      <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Signing in…" : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }
