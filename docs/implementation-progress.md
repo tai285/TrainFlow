@@ -42,7 +42,8 @@ Last updated: 2026-12-17.
 | Kubernetes manifests | Not started | |
 | GitHub Actions | Implemented | `.github/workflows/ci.yml` runs Postgres + Redis services, migrate, seed, then `pnpm verify`. Written but not yet run on GitHub (no run has been triggered) |
 | `pnpm verify` script | Verified | lint + typecheck + build + unit + e2e; `scripts/wsl-test.sh` runs it in WSL |
-| Playwright / RTL tests | Not started | |
+| Web tests (Vitest + Testing Library, jsdom) | Tested | 54 tests: money and Malaysia-time formatting, money parsing edge cases, role-based sidebar rules, API client (errors, field messages, network failure, non-JSON), status badges, change-password dialog (validation, success payload, server error placement), users table (super admin rows hidden from administrators, no self-deactivation, confirm before deactivating). Run in WSL as part of `pnpm verify` |
+| Playwright browser tests | Not started | Needs a browser download; not authorised yet |
 | Seed data (rich demo dataset) | Verified | `prisma/seed.ts` = roles, permissions, 6 users, categories. `pnpm --filter api seed:demo` fills a running API with 6 companies, 24 participants, 5 courses, 3 trainers, sessions in every state (2 completed with attendance and 15 certificates, 1 running with attendance outstanding, open with a waitlist, draft), 3 invoices (paid, part paid, overdue), requests at every approval stage and one AI proposal; goes only through the public API so all rules, audit and notifications apply; idempotent. Run against the containers: dashboard shows real numbers; all 290 tests still pass with it present |
 | Login lockout, public-verify rate limit, security headers | Verified | 5 failed sign-ins per address+account and 20 per account per 15 min -> 429 with Retry-After; unknown emails behave like wrong passwords; success clears; attacker address cannot lock the owner out elsewhere; verify 60/min per address; nosniff, frame deny, no-store, hidden framework header on the API; equivalent headers on the web app. 5 unit + 7 e2e; checked through the proxy on port 3100. ADR-010 |
 | Env var validation | Tested | Zod schema checked at API start-up, never prints values; 4 unit. Web has none yet |
@@ -64,6 +65,7 @@ Last updated: 2026-12-17.
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 unit + 195 e2e = 259 passed, 0 failed (after AI email extraction and the date-validation fix).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 api unit + 19 worker integration + 195 e2e = 278 passed, 0 failed (after the BullMQ worker and outbox).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker integration + 202 e2e = 290 passed, 0 failed (after rate limits and security headers).
+- 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker + 54 web + 202 e2e = 344 passed, 0 failed (after web component tests).
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations
@@ -71,7 +73,7 @@ Last updated: 2026-12-17.
 - AI extraction uses an offline rule-based provider, so quality is limited to simple patterns; a real model needs an API key (your decision) and would be added behind the same interface and validation.
 - e2e tests share the development database. Their records carry a unique tag and are deleted afterwards, but append-only audit rows remain by design, and sequences leave reference gaps (ADR-004).
 - Dev servers run on Windows outside Docker; containers share the dev database.
-- No automated UI tests yet.
+- No browser (Playwright) tests yet; the web app has component and library tests only.
 - Notifications are polled in the browser; email goes to the dev log transport, not a real mail server.
 - Temporary passwords are not forced to change on first sign-in (no flag in the schema); the UI tells the admin to ask the person to change it.
 - Tests share the development database and run in parallel files, so cross-table totals are compared with a retry until two reads agree.
