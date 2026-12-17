@@ -20,7 +20,15 @@ docs/      requirements, architecture, ADRs, database
 scripts/   helper scripts
 ```
 
-## Run locally
+## Run everything in containers
+```bash
+docker compose --profile app up -d --build --wait
+```
+Open http://localhost:3100. This starts Postgres, Redis, applies migrations and seed data, then runs the API and web app. The API is also on http://127.0.0.1:4001/api/v1/health. Stop with `docker compose --profile app down` (data is kept in the `pgdata` volume).
+
+Demo logins are for local use only: `admin@`, `ops@`, `manager@`, `finance@`, `trainer@` followed by `trainflow.test`. The shared demo password is the `DEMO_PASSWORD` constant in `apps/api/prisma/seed.ts`.
+
+## Run locally for development
 ```bash
 cp .env.example .env            # local placeholders only
 docker compose up -d --wait     # Postgres + Redis

@@ -1,0 +1,20 @@
+# Build context is the repository root:  docker build -f apps/web/Dockerfile .
+FROM node:24-bookworm-slim
+RUN corepack enable
+WORKDIR /repo
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter web...
+
+COPY apps/web apps/web
+# next.config.ts bakes the API address into the proxy rewrite at build time.
+ARG API_ORIGIN=http://api:4000
+ENV API_ORIGIN=$API_ORIGIN NEXT_TELEMETRY_DISABLED=1
+RUN pnpm --filter web build
+
+WORKDIR /repo/apps/web
+ENV NODE_ENV=production
+EXPOSE 3000
+CMD ["pnpm", "exec", "next", "start", "-p", "3000", "-H", "0.0.0.0"]

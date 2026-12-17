@@ -25,5 +25,53 @@ services:
       timeout: 3s
       retries: 10
 
+  # ---- Application containers. Start with:  docker compose --profile app up -d --build --wait ----
+  migrate:
+    profiles: ["app"]
+    image: trainflow-api:local
+    working_dir: /repo/apps/api
+    command: sh -c "pnpm exec prisma migrate deploy && pnpm exec tsx prisma/seed.ts"
+    environment:
+      DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    profiles: ["app"]
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: trainflow-api:local
+    environment:
+      DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
+      REDIS_URL: redis://redis:6379
+      PUBLIC_WEB_URL: http://localhost:3100
+    ports:
+      - "127.0.0.1:4001:4000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: { API_ORIGIN: "http://api:4000" }
+    image: trainflow-web:local
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   pgdata:
