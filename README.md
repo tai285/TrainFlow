@@ -10,11 +10,14 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 ## Status
 - Phase 0: requirements, ADRs, ERD (done)
 - Phase 1: API foundation (Prisma schema, seed, login/logout/me, RBAC guards) and web login + role-aware dashboard shell (done)
-- Phase 2: Companies API (CRUD, contacts, archive, audit trail, search and pagination) done; company screens next
+- Phase 2: companies, participants, courses, trainers, sessions and enrolments, API and screens (done)
+- Phase 3: training requests with a configurable approval chain, attendance, certificates with public verification, invoices and payments (done)
+- Phase 4: containers for the full stack (done)
+- Not built yet: notifications, reports and CSV export, user management, BullMQ worker, AI features, Swagger, CI
 
 ## Repository layout
 ```
-apps/      web (Next.js, later), api (NestJS), worker (BullMQ, later)
+apps/      web (Next.js), api (NestJS), worker (BullMQ, not built yet)
 packages/  shared code
 docs/      requirements, architecture, ADRs, database
 scripts/   helper scripts
@@ -39,7 +42,7 @@ pnpm --filter api start:dev     # http://localhost:4000/api/v1/health
 pnpm --filter web dev           # http://localhost:3000 (proxies /api/v1 to the API)
 ```
 
-Demo users (local seed data only): `admin@`, `ops@`, `manager@`, `finance@`, `trainer@` + `trainflow.test`. The shared demo password is the `DEMO_PASSWORD` constant in `apps/api/prisma/seed.ts`.
+Demo logins are the same as above.
 
 ## Tests
 Tests run inside WSL (Ubuntu), with Postgres from Docker reachable on localhost:
@@ -56,4 +59,4 @@ wsl bash scripts/wsl-test.sh
 - [Business requirements](docs/requirements/business-requirements.md)
 - [ERD](docs/database/erd.md)
 - [Solution proposals](docs/architecture/solution-proposals.md)
-- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md)
+- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md)
