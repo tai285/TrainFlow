@@ -15,6 +15,11 @@ const MAP: Record<string, [string, keyof typeof TONES | "gray"]> = {
   CANCELLED: ["Cancelled", "red"],
   CONFIRMED: ["Confirmed", "green"],
   WAITLISTED: ["Waitlisted", "amber"],
+  SUBMITTED: ["Awaiting approval", "amber"],
+  APPROVED: ["Approved", "green"],
+  REJECTED: ["Rejected", "red"],
+  PENDING: ["Pending", "amber"],
+  SKIPPED: ["Skipped", "gray"],
 };
 
 export function StatusBadge({ status }: { status: string }) {

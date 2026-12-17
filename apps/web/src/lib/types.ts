@@ -145,3 +145,49 @@ export interface EnrolmentRow {
   participant: { id: string; reference: string; fullName: string; company: { id: string; name: string } };
   session: { id: string; reference: string; startsAt: string; course: { name: string } };
 }
+
+export type RequestStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "CANCELLED";
+
+export interface ApprovalStepRow {
+  id: string;
+  stepOrder: number;
+  name: string;
+  roleName: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "SKIPPED";
+  comment: string | null;
+  decidedAt: string | null;
+  decidedBy?: { id: string; fullName: string } | null;
+}
+
+export interface TrainingRequestRow {
+  id: string;
+  reference: string;
+  companyId: string;
+  courseId: string | null;
+  topic: string;
+  participantCount: number;
+  preferredStart: string | null;
+  preferredEnd: string | null;
+  deliveryMode: "IN_PERSON" | "ONLINE";
+  venue: string | null;
+  notes: string | null;
+  estimatedFeeSen: number | null;
+  source: "MANUAL" | "AI_EMAIL";
+  status: RequestStatus;
+  cancelReason: string | null;
+  createdAt: string;
+  submittedAt: string | null;
+  company: { id: string; name: string; reference?: string };
+  course: { id: string; name: string; code: string } | null;
+  createdBy: { id: string; fullName: string };
+  steps: ApprovalStepRow[];
+  currentStep: { stepOrder: number; name: string } | null;
+  canDecide?: boolean;
+  decideBlockedReason?: string | null;
+}
+
+export interface ApprovalConfigStep {
+  stepOrder: number;
+  name: string;
+  roleName: string;
+}

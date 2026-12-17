@@ -27,8 +27,8 @@ Last updated: 2026-12-17.
 | Sessions UI | Verified | Browser: create via API, open for enrolment, enrol 3 into 2 seats (2 confirmed, 1 waitlisted), promote refused while full ("No seat is free yet"), cancel needs a reason, cancel then promote. Trainer assign/remove UI not exercised in browser |
 | Enrolments API (duplicate, capacity, waitlist, cancel, promote) | Tested | e2e incl. 10 parallel requests into 3 seats -> exactly 3 succeed |
 | Enrolments UI | Verified | Browser: enrol dialog with waitlist warning, cancel with reason, promote, enrolments list |
-| Training requests + history | Not started | |
-| Approval workflow | Not started | |
+| Training requests API + UI (create, edit draft, submit, cancel, history) | Verified | 27 e2e in WSL; browser: validation, create (fee 10 x RM1250.50 = RM12,505.00), submit, history timeline |
+| Approval workflow (configurable chain, no self-approval, four-eyes, transaction-safe) | Verified | e2e incl. 6 parallel approvals by one person -> exactly 1 succeeds, approve vs reject race -> 1 decision; browser: ops blocked as creator, admin approves step 1 then blocked from step 2, manager completes -> APPROVED. ADR-005 |
 | Attendance | Not started | |
 | Certificates (PDF, verify page) | Not started | |
 | Finance: invoices, payments, PDF | Not started | |
@@ -52,10 +52,11 @@ Last updated: 2026-12-17.
 - Trainer overlap: per-trainer `pg_advisory_xact_lock` + overlap query inside the transaction (an exclusion constraint cannot span two tables without duplicating times). Back-to-back sessions do not conflict. Leave days use Malaysia dates (UTC+8).
 - Roles: SUPER_ADMIN (all), ADMIN (all except `system:manage`), OPERATIONS, MANAGER, FINANCE, TRAINER. Seed syncs role permissions exactly.
 - Next 16: `/api/v1` proxied by rewrites; `cacheComponents` disabled (everything is per-user). TanStack Table pinned to v8 (v9 has a different API).
+- Approval workflow: see docs/decisions/ADR-005-approval-workflow.md. Approved requests are not yet auto-converted to sessions.
 - Hosted telemetry in the NestJS scaffold removed (no third-party data egress).
 
 ## Test results log
-- 2026-12-17 (WSL Ubuntu, real Postgres): API 33 unit + 92 e2e = 125 passed, 0 failed.
+- 2026-12-17 (WSL Ubuntu, real Postgres): API 33 unit + 119 e2e = 152 passed, 0 failed (after adding requests/approvals).
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations

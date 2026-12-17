@@ -2,7 +2,7 @@
 
 import {
   BarChart3, BookOpen, Building2, CalendarDays, CheckSquare, ClipboardList, GraduationCap,
-  LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
+  FileText, LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, companies: Building2, participants: Users, courses: BookOpen,
-  trainers: GraduationCap, sessions: CalendarDays, enrolments: ClipboardList, approvals: CheckSquare,
+  trainers: GraduationCap, sessions: CalendarDays, enrolments: ClipboardList, requests: FileText, approvals: CheckSquare,
   attendance: UserCheck, finance: Receipt, reports: BarChart3, settings: Settings,
 };
 
