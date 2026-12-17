@@ -18,6 +18,7 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 - Phase 7: AI inbox: paste a client email, review the proposed request, accept it as a draft (done; offline rule-based provider, no real model connected)
 - Phase 8: BullMQ worker with transactional outbox and email delivery (dev log transport), CI workflow (done)
 - Phase 9: sign-in lockout, public-check rate limit, security headers (done)
+- Phase 10: realistic demo dataset (`seed:demo`) (done)
 - Not built yet: real SMTP, Swagger
 
 ## Repository layout
@@ -33,6 +34,11 @@ scripts/   helper scripts
 docker compose --profile app up -d --build --wait
 ```
 Open http://localhost:3100. This starts Postgres, Redis, applies migrations and seed data, then runs the API, the worker and the web app. The API is also on http://127.0.0.1:4001/api/v1/health. Stop with `docker compose --profile app down` (data is kept in the `pgdata` volume).
+
+To fill the app with realistic sample data (safe to run twice; talks to the API, so every rule applies):
+```bash
+API_URL=http://localhost:4001 pnpm --filter api seed:demo   # containers; use http://localhost:4000 for the dev API
+```
 
 Demo logins are for local use only: `admin@`, `ops@`, `manager@`, `finance@`, `trainer@` followed by `trainflow.test`. The shared demo password is the `DEMO_PASSWORD` constant in `apps/api/prisma/seed.ts`.
 

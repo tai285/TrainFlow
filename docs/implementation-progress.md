@@ -43,7 +43,7 @@ Last updated: 2026-12-17.
 | GitHub Actions | Implemented | `.github/workflows/ci.yml` runs Postgres + Redis services, migrate, seed, then `pnpm verify`. Written but not yet run on GitHub (no run has been triggered) |
 | `pnpm verify` script | Verified | lint + typecheck + build + unit + e2e; `scripts/wsl-test.sh` runs it in WSL |
 | Playwright / RTL tests | Not started | |
-| Seed data (rich demo dataset) | In progress | 6 role users, 1 trainer profile, 5 course categories only |
+| Seed data (rich demo dataset) | Verified | `prisma/seed.ts` = roles, permissions, 6 users, categories. `pnpm --filter api seed:demo` fills a running API with 6 companies, 24 participants, 5 courses, 3 trainers, sessions in every state (2 completed with attendance and 15 certificates, 1 running with attendance outstanding, open with a waitlist, draft), 3 invoices (paid, part paid, overdue), requests at every approval stage and one AI proposal; goes only through the public API so all rules, audit and notifications apply; idempotent. Run against the containers: dashboard shows real numbers; all 290 tests still pass with it present |
 | Login lockout, public-verify rate limit, security headers | Verified | 5 failed sign-ins per address+account and 20 per account per 15 min -> 429 with Retry-After; unknown emails behave like wrong passwords; success clears; attacker address cannot lock the owner out elsewhere; verify 60/min per address; nosniff, frame deny, no-store, hidden framework header on the API; equivalent headers on the web app. 5 unit + 7 e2e; checked through the proxy on port 3100. ADR-010 |
 | Env var validation | Tested | Zod schema checked at API start-up, never prints values; 4 unit. Web has none yet |
 
