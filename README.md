@@ -15,7 +15,8 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 - Phase 4: containers for the full stack (done)
 - Phase 5: role-aware dashboard, reports with CSV export, env validation, `pnpm verify` (done)
 - Phase 6: user management (roles, deactivate, reset and change password) and in-app notifications (done)
-- Not built yet: BullMQ worker, AI features, Swagger, CI
+- Phase 7: AI inbox: paste a client email, review the proposed request, accept it as a draft (done; offline rule-based provider, no real model connected)
+- Not built yet: BullMQ worker and email delivery, Swagger, CI
 
 ## Repository layout
 ```
@@ -63,4 +64,4 @@ wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 - [Business requirements](docs/requirements/business-requirements.md)
 - [ERD](docs/database/erd.md)
 - [Solution proposals](docs/architecture/solution-proposals.md)
-- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md), [users and notifications](docs/decisions/ADR-007-users-and-notifications.md)
+- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md), [users and notifications](docs/decisions/ADR-007-users-and-notifications.md), [AI extraction](docs/decisions/ADR-008-ai-email-extraction.md)

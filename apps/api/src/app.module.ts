@@ -16,6 +16,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { UsersModule } from './users/users.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { AiModule } from './ai/ai.module.js';
 import { HealthController } from './health/health.controller.js';
 import { ParticipantsModule } from './participants/participants.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
@@ -40,6 +41,7 @@ import { TrainersModule } from './trainers/trainers.module.js';
     ReportsModule,
     UsersModule,
     NotificationsModule,
+    AiModule,
   ],
   controllers: [HealthController],
   providers: [

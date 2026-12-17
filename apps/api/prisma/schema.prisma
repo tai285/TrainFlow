@@ -58,18 +58,20 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  role               Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  sessions           Session[]
-  createdCompanies   Company[]
-  trainerProfile     Trainer?
-  auditLogs          AuditLog[]
-  requestsCreated    TrainingRequest[] @relation("RequestCreator")
-  approvalsDecided   ApprovalStep[]
-  attendanceMarked   Attendance[]
-  certificatesIssued Certificate[]
-  invoicesCreated    Invoice[]
-  paymentsRecorded   Payment[]
-  notifications      Notification[]
+  role                 Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sessions             Session[]
+  createdCompanies     Company[]
+  trainerProfile       Trainer?
+  auditLogs            AuditLog[]
+  requestsCreated      TrainingRequest[] @relation("RequestCreator")
+  approvalsDecided     ApprovalStep[]
+  attendanceMarked     Attendance[]
+  certificatesIssued   Certificate[]
+  invoicesCreated      Invoice[]
+  paymentsRecorded     Payment[]
+  notifications        Notification[]
+  aiExtractionsMade    AiExtraction[]    @relation("AiExtractionCreator")
+  aiExtractionsDecided AiExtraction[]    @relation("AiExtractionDecider")
 
   @@index([roleId])
   @@map("users")
@@ -113,12 +115,13 @@ model Company {
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdById    String?       @map("created_by_id") @db.Uuid
 
-  createdBy    User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  contacts     CompanyContact[]
-  participants Participant[]
-  sessions     TrainingSession[]
-  requests     TrainingRequest[]
-  invoices     Invoice[]
+  createdBy     User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  contacts      CompanyContact[]
+  participants  Participant[]
+  sessions      TrainingSession[]
+  requests      TrainingRequest[]
+  invoices      Invoice[]
+  aiExtractions AiExtraction[]
 
   @@index([status])
   @@index([name])
@@ -198,9 +201,10 @@ model Course {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category CourseCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  sessions TrainingSession[]
-  requests TrainingRequest[]
+  category      CourseCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sessions      TrainingSession[]
+  requests      TrainingRequest[]
+  aiExtractions AiExtraction[]
 
   @@index([categoryId])
   @@index([status])
@@ -415,10 +419,11 @@ model TrainingRequest {
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  course    Course?        @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  createdBy User           @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  steps     ApprovalStep[]
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  course       Course?        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy    User           @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  steps        ApprovalStep[]
+  aiExtraction AiExtraction?
 
   @@index([companyId])
   @@index([status])
@@ -633,4 +638,42 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@map("notifications")
+}
+
+// ---------- AI email extraction ----------
+
+enum AiExtractionStatus {
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+  FAILED
+}
+
+// The AI only ever proposes. A person reviews the proposal; accepting it creates an ordinary DRAFT request.
+// `extracted` is what passed schema validation. `issues` explains why a provider answer was refused (FAILED).
+model AiExtraction {
+  id                 String             @id @default(uuid()) @db.Uuid
+  provider           String
+  sourceText         String             @map("source_text")
+  extracted          Json?
+  issues             Json?
+  suggestedCompanyId String?            @map("suggested_company_id") @db.Uuid
+  suggestedCourseId  String?            @map("suggested_course_id") @db.Uuid
+  status             AiExtractionStatus
+  requestId          String?            @unique @map("request_id") @db.Uuid
+  rejectReason       String?            @map("reject_reason")
+  createdById        String             @map("created_by_id") @db.Uuid
+  decidedById        String?            @map("decided_by_id") @db.Uuid
+  decidedAt          DateTime?          @map("decided_at") @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  createdBy        User             @relation("AiExtractionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy        User?            @relation("AiExtractionDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  suggestedCompany Company?         @relation(fields: [suggestedCompanyId], references: [id], onDelete: Restrict)
+  suggestedCourse  Course?          @relation(fields: [suggestedCourseId], references: [id], onDelete: Restrict)
+  request          TrainingRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([createdById, createdAt])
+  @@map("ai_extractions")
 }

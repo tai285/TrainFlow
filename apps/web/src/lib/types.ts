@@ -256,3 +256,23 @@ export interface InvoiceRow {
   lines?: InvoiceLineRow[];
   payments?: PaymentRow[];
 }
+
+export interface AiExtraction {
+  id: string;
+  provider: string;
+  status: "PENDING_REVIEW" | "ACCEPTED" | "REJECTED" | "FAILED";
+  sourceText: string;
+  extracted: {
+    companyName: string | null; contactEmail: string | null; courseName: string | null; topic: string | null;
+    participantCount: number | null; preferredStart: string | null; preferredEnd: string | null;
+    deliveryMode: "IN_PERSON" | "ONLINE" | null; venue: string | null; notes: string | null; confidence: number;
+  } | null;
+  issues: string[] | null;
+  suggestedCompany: { id: string; name: string; reference: string } | null;
+  suggestedCourse: { id: string; name: string; code: string } | null;
+  requestId: string | null;
+  rejectReason: string | null;
+  createdBy: { id: string; fullName: string };
+  createdAt: string;
+  decidedAt: string | null;
+}

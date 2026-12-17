@@ -4,7 +4,7 @@ import { paginationSchema } from '../common/pagination.js';
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 const optionalText = (max: number) =>
   z.preprocess(blankToNull, z.string().trim().max(max).nullable().optional());
-const day = z.preprocess(blankToNull, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').nullable().optional());
+const day = z.preprocess(blankToNull, z.iso.date('Use a real date as YYYY-MM-DD').nullable().optional());
 
 const fields = {
   companyId: z.uuid(),

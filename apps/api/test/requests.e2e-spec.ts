@@ -102,6 +102,11 @@ describe('Training requests and approvals (e2e, real database)', () => {
   });
 
   describe('creating and editing', () => {
+    it('refuses a date that does not exist (31 February), instead of rolling it into March', async () => {
+      const res = await ops.post('/api/v1/training-requests').send({ companyId, courseId, participantCount: 3, preferredStart: '2027-02-31' });
+      expect(res.status).toBe(400);
+    });
+
     it('creates a draft with an REQ reference and an estimated fee in integer sen', async () => {
       const r = await mkRequest({ participantCount: 12 });
       expect(r.reference).toMatch(/^REQ-\d{6,}$/);

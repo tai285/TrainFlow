@@ -30,7 +30,7 @@ export const listTrainersSchema = paginationSchema.extend({
 });
 export type ListTrainersQuery = z.infer<typeof listTrainersSchema>;
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const day = z.iso.date('Use a real date as YYYY-MM-DD');
 export const unavailabilitySchema = z
   .object({ startsOn: day, endsOn: day, reason: z.preprocess(blankToNull, z.string().trim().max(200).nullable().optional()) })
   .refine((v) => v.endsOn >= v.startsOn, { message: 'End date must not be before start date', path: ['endsOn'] });

@@ -27,6 +27,9 @@ const MAP: Record<string, [string, keyof typeof TONES | "gray"]> = {
   VOID: ["Void", "gray"],
   RECORDED: ["Recorded", "green"],
   REVERSED: ["Reversed", "red"],
+  PENDING_REVIEW: ["Needs review", "amber"],
+  ACCEPTED: ["Accepted", "green"],
+  FAILED: ["Could not read", "red"],
 };
 
 export function StatusBadge({ status }: { status: string }) {

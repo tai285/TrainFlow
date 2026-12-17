@@ -3,7 +3,7 @@
 import {
   BarChart3, BookOpen, Building2, CalendarDays, CheckSquare, ClipboardList, GraduationCap,
   FileText, LayoutDashboard, KeyRound, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
-  Award, type LucideIcon,
+  Award, Sparkles, type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, companies: Building2, participants: Users, courses: BookOpen,
-  trainers: GraduationCap, sessions: CalendarDays, enrolments: ClipboardList, requests: FileText, approvals: CheckSquare,
+  trainers: GraduationCap, sessions: CalendarDays, enrolments: ClipboardList, requests: FileText, ai: Sparkles, approvals: CheckSquare,
   attendance: UserCheck, certificates: Award, finance: Receipt, reports: BarChart3, settings: Settings,
 };
 
@@ -83,7 +83,8 @@ function Crumbs() {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
   const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s);
-  const label = (s: string) => (isId(s) ? "Details" : s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " "));
+  const SPECIAL: Record<string, string> = { "ai-inbox": "AI inbox", settings: "Users" };
+  const label = (s: string) => (isId(s) ? "Details" : (SPECIAL[s] ?? s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ")));
   return (
     <Breadcrumb>
       <BreadcrumbList>

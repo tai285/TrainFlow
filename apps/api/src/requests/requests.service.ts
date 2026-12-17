@@ -182,33 +182,36 @@ export class RequestsService {
 
   private toDate = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00.000Z`) : null);
 
-  async create(dto: CreateRequestDto, user: AuthUser) {
-    const id = await this.prisma.$transaction(async (tx) => {
-      const course = await this.resolveLinks(tx, dto.companyId, dto.courseId);
-      const created = await tx.trainingRequest.create({
-        data: {
-          reference: await nextReference(tx, 'REQ'),
-          companyId: dto.companyId,
-          courseId: course?.id ?? null,
-          topic: dto.topic ?? course!.name,
-          participantCount: dto.participantCount,
-          preferredStart: this.toDate(dto.preferredStart),
-          preferredEnd: this.toDate(dto.preferredEnd),
-          deliveryMode: dto.deliveryMode,
-          venue: dto.venue ?? null,
-          notes: dto.notes ?? null,
-          estimatedFeeSen: course ? course.feeSen * dto.participantCount : null,
-          source: dto.source,
-          createdById: user.id,
-        },
-      });
-      await this.audit.record(tx, {
-        userId: user.id, action: 'CREATE', entity: 'TrainingRequest', entityId: created.id,
-        after: { reference: created.reference, topic: created.topic, participantCount: created.participantCount, source: created.source },
-      });
-      return created.id;
+  // Runs inside the caller's transaction so other modules (the AI inbox) can create a request atomically.
+  async createInTx(tx: Db, dto: CreateRequestDto, user: AuthUser) {
+    const course = await this.resolveLinks(tx, dto.companyId, dto.courseId);
+    const created = await tx.trainingRequest.create({
+      data: {
+        reference: await nextReference(tx, 'REQ'),
+        companyId: dto.companyId,
+        courseId: course?.id ?? null,
+        topic: dto.topic ?? course!.name,
+        participantCount: dto.participantCount,
+        preferredStart: this.toDate(dto.preferredStart),
+        preferredEnd: this.toDate(dto.preferredEnd),
+        deliveryMode: dto.deliveryMode,
+        venue: dto.venue ?? null,
+        notes: dto.notes ?? null,
+        estimatedFeeSen: course ? course.feeSen * dto.participantCount : null,
+        source: dto.source,
+        createdById: user.id,
+      },
     });
-    return this.get(id, user);
+    await this.audit.record(tx, {
+      userId: user.id, action: 'CREATE', entity: 'TrainingRequest', entityId: created.id,
+      after: { reference: created.reference, topic: created.topic, participantCount: created.participantCount, source: created.source },
+    });
+    return created;
+  }
+
+  async create(dto: CreateRequestDto, user: AuthUser) {
+    const created = await this.prisma.$transaction((tx) => this.createInTx(tx, dto, user));
+    return this.get(created.id, user);
   }
 
   async update(id: string, dto: UpdateRequestDto, user: AuthUser) {
