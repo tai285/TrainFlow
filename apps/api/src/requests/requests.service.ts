@@ -4,6 +4,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { pageMeta } from '../common/pagination.js';
 import { nextReference } from '../common/reference.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Prisma } from '../generated/client.js';
 import type {
   ApprovalConfigDto,
@@ -67,7 +68,17 @@ export class RequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  // Tells the people who may decide `step` that a request is waiting. The creator and anyone who already
+  // decided an earlier step are left out, because they could not act on it anyway.
+  private async notifyWaiting(tx: Db, r: { id: string; reference: string; topic: string; createdById: string }, roleName: string, stepName: string, decidedBy: string[]) {
+    const ids = await this.notifications.usersWithRoles(tx, [roleName, ...ADMIN_ROLES], [r.createdById, ...decidedBy]);
+    await this.notifications.notify(tx, ids, {
+      type: 'APPROVAL_WAITING', title: `Approval needed: ${r.topic}`, body: `${r.reference} is waiting at "${stepName}"`, link: `/requests/${r.id}`,
+    });
+  }
 
   // Serialises every change to one request: two people approving at once queue here.
   private async lock(tx: Db, id: string) {
@@ -265,6 +276,7 @@ export class RequestsService {
         userId: user.id, action: 'SUBMIT', entity: 'TrainingRequest', entityId: id,
         before: { status: 'DRAFT' }, after: { status: 'SUBMITTED', steps: templates.map((t) => t.name) },
       });
+      await this.notifyWaiting(tx, r, templates[0].roleName, templates[0].name, []);
     });
     return this.get(id, user);
   }
@@ -305,6 +317,19 @@ export class RequestsService {
         before: { status: r.status },
         after: { status: requestStatus, step: current.name, comment: dto.comment ?? null },
       });
+      if (requestStatus === 'SUBMITTED') {
+        const next = r.steps.filter((s) => s.status === 'PENDING' && s.id !== current.id).sort((a, b) => a.stepOrder - b.stepOrder)[0];
+        const decidedBy = [user.id, ...r.steps.map((s) => s.decidedById).filter((x): x is string => !!x)];
+        await this.notifyWaiting(tx, r, next.roleName, next.name, decidedBy);
+      } else {
+        const approved = requestStatus === 'APPROVED';
+        await this.notifications.notify(tx, [r.createdById], {
+          type: approved ? 'REQUEST_APPROVED' : 'REQUEST_REJECTED',
+          title: `${approved ? 'Approved' : 'Rejected'}: ${r.topic}`,
+          body: dto.comment ? `${r.reference} - "${dto.comment}"` : r.reference,
+          link: `/requests/${r.id}`,
+        });
+      }
     });
     return this.get(id, user);
   }

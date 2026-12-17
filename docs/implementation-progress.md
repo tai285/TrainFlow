@@ -10,9 +10,9 @@ Last updated: 2026-12-17.
 |---|---|---|
 | Auth: login, logout, me, Argon2id, server-side sessions | Verified | 14 e2e; manual login/logout in browser |
 | RBAC: 6 roles, backend guards | Tested | e2e + unit: trainer 403 on companies/participants/enrolments, finance 403 on courses, manager read-only |
-| User management (CRUD, activate/deactivate) | Not started | |
+| User management (create, edit, role, deactivate, reset password, change own password) | Verified | 11 e2e + 3 unit: temporary password shown once (hash only stored), admins cannot touch super admins, no self-deactivation or self re-role, last active super admin protected under a row lock, deactivate/reset signs the person out at once, 5 parallel creates of one email -> 1 wins, no secrets in the audit log; browser: validation, create, one-time password dialog. ADR-007 |
 | App shell: sidebar, breadcrumbs, theme, user menu, responsive | Verified | Browser: ops, trainer sessions; mobile width |
-| Dashboard (real data, charts, filters) | In progress | Shell + role-based widgets only; no real numbers yet |
+| Dashboard (real data) | Verified | 4 role-aware widgets (upcoming sessions, approvals waiting, outstanding/overdue payments, attendance to record); e2e: only permitted sections returned, figures equal the invoice list; browser: admin. No charts or filters yet |
 | Companies API (CRUD, contacts, archive, audit, search, pagination) | Tested | 31 e2e + 14 unit |
 | Companies UI (list, search, filter, paging, create/edit, contacts, archive, activity timeline) | Verified | Browser: validation, create, detail, add contact, archive/restore flow, 403 state. No automated UI tests yet |
 | Customer notes | Not started | |
@@ -32,19 +32,19 @@ Last updated: 2026-12-17.
 | Attendance API + UI | Verified | 8 e2e (rules, trainer scoping, corrections audited, concurrent marks -> 1 row); browser: mark roster, mark remaining present, save |
 | Certificates (issue, PDF, revoke, public verify page) | Verified | 6 e2e (only attendees, idempotent under 4 parallel issues, snapshot survives rename, valid PDF, revoke, DB constraint); browser: issue 2 of 3 (absent person skipped), public verify page, list |
 | Finance: invoices and payments | Verified | 22 e2e + 4 unit (sen maths, tax rounding, status rules, overpayment, reversal, void rules, audit, 8 parallel payments -> exactly 6 succeed, DB triggers/constraints); browser: invoice from session (3 x RM1,250.50 + 8% = RM4,051.62), overpayment blocked, partial payment -> Part paid. ADR-006. No invoice PDF and no UI to edit a draft yet |
-| Reports + CSV export | Not started | |
-| Notifications (in-app, BullMQ) | Not started | |
-| Redis/BullMQ worker, transactional outbox | Not started | Redis container runs; no worker yet |
+| Reports + CSV export | Verified | Operations and finance summaries with date range, sessions and invoices CSV (formula-injection safe); 9 e2e + 4 unit (permissions, validation, totals consistent with dashboard); browser: admin |
+| Notifications (in-app) | Verified | Written in the same transaction as the approval event; approvers told when a step is waiting (creator and earlier deciders excluded), creator told of the outcome; own-only read/mark-read; e2e: 5 tests; browser: bell badge, open, mark read, jump to request. Polls every 30 s. No email or BullMQ delivery yet |
+| Redis/BullMQ worker, transactional outbox | Not started | Redis container runs; no worker yet. In-app notifications do not need it; email/SMS delivery would |
 | AI: email extraction, assistant, provider abstraction | Not started | |
 | Audit log (append-only) | Tested | DB trigger rejects UPDATE/DELETE/TRUNCATE; e2e proves it |
 | Swagger/OpenAPI | Not started | |
-| Docker Compose (postgres, redis only) | In progress | Dev DB/Redis only; app images not built |
+| Docker Compose + images | Verified | `--profile app` runs migrate, api and web; all healthy, login and API call checked on port 3100 |
 | Kubernetes manifests | Not started | |
 | GitHub Actions | Not started | Now permitted by project owner (see CLAUDE.md) |
-| `pnpm verify` script | Not started | |
+| `pnpm verify` script | Verified | lint + typecheck + build + unit + e2e; `scripts/wsl-test.sh` runs it in WSL |
 | Playwright / RTL tests | Not started | |
 | Seed data (rich demo dataset) | In progress | 6 role users, 1 trainer profile, 5 course categories only |
-| Env var validation | Not started | |
+| Env var validation | Tested | Zod schema checked at API start-up, never prints values; 4 unit. Web has none yet |
 
 ## Decisions
 - Modular monolith + worker (docs/architecture/solution-proposals.md); ADR-001..006.
@@ -59,16 +59,19 @@ Last updated: 2026-12-17.
 ## Test results log
 - 2026-12-17 (WSL Ubuntu, real Postgres): API 33 unit + 119 e2e = 152 passed, 0 failed (after adding requests/approvals).
 - 2026-12-17 (WSL Ubuntu, real Postgres): API 37 unit + 155 e2e = 192 passed, 0 failed, two consecutive full runs (after attendance, certificates, finance).
+- 2026-12-17 (WSL Ubuntu, `pnpm verify`): oxlint 0 errors, typecheck clean, api and web build OK, 48 unit + 180 e2e = 228 passed, 0 failed, four consecutive full runs (after dashboard, reports, env validation, user management, notifications).
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations
 - e2e tests share the development database. Their records carry a unique tag and are deleted afterwards, but append-only audit rows remain by design, and sequences leave reference gaps (ADR-004).
-- Dev servers run on Windows outside Docker; app containers are not built yet.
+- Dev servers run on Windows outside Docker; containers share the dev database.
 - No automated UI tests yet.
-- Attendance, certificates and finance are not committed yet (waiting for the owner's go-ahead).
+- Notifications are in-app only and polled; there is no email delivery or worker yet.
+- Temporary passwords are not forced to change on first sign-in (no flag in the schema); the UI tells the admin to ask the person to change it.
+- Tests share the development database and run in parallel files, so cross-table totals are compared with a retry until two reads agree.
 - A new permission or role change needs `tsx prisma/seed.ts` to be re-run: role permissions live in the database. Without it the API answers 403 for the new routes.
 - The public verify endpoint has no rate limit yet.
-- The web `next build` was not re-run after attendance/certificates/finance (lint and typecheck are clean).
+- Report totals are summed in the database, not paged; fine for this scale.
 
 ## Blockers
 - None.

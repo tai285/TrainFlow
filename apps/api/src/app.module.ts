@@ -12,6 +12,10 @@ import { RequestsModule } from './requests/requests.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { CertificatesModule } from './certificates/certificates.module.js';
 import { FinanceModule } from './finance/finance.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
+import { ReportsModule } from './reports/reports.module.js';
+import { UsersModule } from './users/users.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { HealthController } from './health/health.controller.js';
 import { ParticipantsModule } from './participants/participants.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
@@ -32,6 +36,10 @@ import { TrainersModule } from './trainers/trainers.module.js';
     AttendanceModule,
     CertificatesModule,
     FinanceModule,
+    DashboardModule,
+    ReportsModule,
+    UsersModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [

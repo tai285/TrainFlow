@@ -44,6 +44,20 @@ export class AuthService {
     await this.prisma.session.deleteMany({ where: { tokenHash: sha256(token) } });
   }
 
+  // Changing the password signs out every other device; the current session stays.
+  async changePassword(userId: string, currentToken: string, current: string, next: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const ok = user ? await argon2.verify(user.passwordHash, current).catch(() => false) : false;
+    if (!user || !ok) {
+      throw new UnauthorizedException({ code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect' });
+    }
+    const passwordHash = await argon2.hash(next, { type: argon2.argon2id });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.session.deleteMany({ where: { userId, tokenHash: { not: sha256(currentToken) } } });
+    });
+  }
+
   // Returns the user for a valid, unexpired session of an active account, else null.
   async validateSession(token: string): Promise<AuthUser | null> {
     const session = await this.prisma.session.findUnique({

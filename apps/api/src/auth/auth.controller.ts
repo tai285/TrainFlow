@@ -12,6 +12,11 @@ const loginSchema = z.object({
 });
 type LoginBody = z.infer<typeof loginSchema>;
 
+const changePasswordSchema = z
+  .object({ currentPassword: z.string().min(1).max(256), newPassword: z.string().min(12, 'Use at least 12 characters').max(128) })
+  .refine((v) => v.currentPassword !== v.newPassword, { message: 'Choose a different password', path: ['newPassword'] });
+type ChangePasswordBody = z.infer<typeof changePasswordSchema>;
+
 const cookieOptions = () => ({
   httpOnly: true, // JavaScript in the page can never read it (XSS protection)
   sameSite: 'lax' as const, // not sent on cross-site POSTs (CSRF protection)
@@ -42,6 +47,18 @@ export class AuthController {
     if (token) await this.auth.logout(token);
     res.clearCookie(SESSION_COOKIE, cookieOptions());
     return { loggedOut: true };
+  }
+
+  @Post('change-password')
+  @HttpCode(200)
+  async changePassword(
+    @Body(new ZodValidationPipe(changePasswordSchema)) body: ChangePasswordBody,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    const token = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE] ?? '';
+    await this.auth.changePassword(user.id, token, body.currentPassword, body.newPassword);
+    return { changed: true };
   }
 
   @Get('me')

@@ -2,7 +2,7 @@
 
 import {
   BarChart3, BookOpen, Building2, CalendarDays, CheckSquare, ClipboardList, GraduationCap,
-  FileText, LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
+  FileText, LayoutDashboard, KeyRound, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
   Award, type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -18,6 +18,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { NotificationsBell } from "@/features/notifications/notifications-bell";
+import { ChangePasswordDialog } from "@/features/users/change-password-dialog";
 import { api } from "@/lib/api-client";
 import { visibleNav, type NavIcon, type NavItem } from "@/lib/nav";
 import { UserProvider, type CurrentUser } from "@/lib/user-context";
@@ -106,6 +108,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const items = visibleNav(user.permissions);
 
   async function signOut() {
@@ -141,6 +144,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0 flex-1"><Crumbs /></div>
+            <NotificationsBell />
             <Button
               variant="ghost" size="icon" aria-label="Toggle theme"
               onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
@@ -164,11 +168,13 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
                   <div className="truncate text-xs text-muted-foreground">{user.email}</div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setPwOpen(true)}><KeyRound className="size-4" /> Change password</DropdownMenuItem>
                 <DropdownMenuItem onSelect={signOut}><LogOut className="size-4" /> Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </header>
           <main className="flex-1 p-4 sm:p-6">{children}</main>
+          <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} />
         </div>
       </div>
     </UserProvider>

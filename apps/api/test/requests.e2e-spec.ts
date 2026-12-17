@@ -66,6 +66,9 @@ describe('Training requests and approvals (e2e, real database)', () => {
 
   afterAll(async () => {
     if (originalChain.length > 0) await admin.put('/api/v1/approval-config').send({ steps: originalChain });
+    // Approvers get a notification for every request these tests submit; remove them with the requests.
+    const mine = await prisma.trainingRequest.findMany({ where: { company: { name: { startsWith: TAG } } }, select: { id: true } });
+    await prisma.notification.deleteMany({ where: { link: { in: mine.map((m) => `/requests/${m.id}`) } } });
     await prisma.trainingRequest.deleteMany({ where: { company: { name: { startsWith: TAG } } } }); // steps cascade
     await prisma.course.deleteMany({ where: { code: { startsWith: `E2${RUN}` } } });
     await prisma.courseCategory.deleteMany({ where: { name: { startsWith: TAG } } });
@@ -317,6 +320,82 @@ describe('Training requests and approvals (e2e, real database)', () => {
       await expect(
         prisma.approvalStep.update({ where: { id: step.id }, data: { status: 'APPROVED' } }),
       ).rejects.toThrow();
+    });
+  });
+
+  describe('notifications', () => {
+    const ids: string[] = [];
+    afterAll(async () => {
+      await prisma.notification.deleteMany({ where: { link: { in: ids.map((i) => `/requests/${i}`) } } });
+    });
+    const about = async (who: Agent, id: string) => {
+      const res = await who.get('/api/v1/notifications').query({ pageSize: 100 });
+      expect(res.status).toBe(200);
+      return (res.body.data.items as { id: string; type: string; title: string; body: string | null; link: string; readAt: string | null }[]).filter(
+        (n) => n.link === `/requests/${id}`,
+      );
+    };
+
+    it('submitting tells the approvers (not the creator); each step tells the next; the end tells the creator', async () => {
+      const r = await mkSubmitted();
+      ids.push(r.id);
+      expect((await about(admin, r.id)).map((n) => n.type)).toEqual(['APPROVAL_WAITING']);
+      expect(await about(ops, r.id)).toHaveLength(0); // creator is not asked to approve their own request
+      expect(await about(manager, r.id)).toHaveLength(0); // step 2 is not reached yet
+
+      expect((await decide(admin, r.id, 'APPROVED')).status).toBe(200);
+      expect((await about(manager, r.id)).map((n) => n.type)).toEqual(['APPROVAL_WAITING']);
+      expect(await about(admin, r.id)).toHaveLength(1); // admin already decided: not asked again
+
+      expect((await decide(manager, r.id, 'APPROVED')).status).toBe(200);
+      const done = await about(ops, r.id);
+      expect(done.map((n) => n.type)).toEqual(['REQUEST_APPROVED']);
+      expect(done[0].link).toBe(`/requests/${r.id}`);
+    });
+
+    it('a rejection tells the creator with the reason', async () => {
+      const r = await mkSubmitted();
+      ids.push(r.id);
+      expect((await decide(admin, r.id, 'REJECTED', 'Budget is not available')).status).toBe(200);
+      const n = await about(ops, r.id);
+      expect(n).toHaveLength(1);
+      expect(n[0].type).toBe('REQUEST_REJECTED');
+      expect(n[0].body).toContain('Budget is not available');
+    });
+
+    it('a refused decision creates no notification', async () => {
+      const r = await mkSubmitted();
+      ids.push(r.id);
+      const before = (await about(admin, r.id)).length;
+      expect((await decide(ops, r.id, 'APPROVED')).status).toBe(403); // creator cannot approve
+      expect(await about(ops, r.id)).toHaveLength(0);
+      expect(await about(admin, r.id)).toHaveLength(before);
+    });
+
+    it('people only see and change their own notifications', async () => {
+      const r = await mkSubmitted();
+      ids.push(r.id);
+      const [mine] = await about(admin, r.id);
+      expect((await manager.post(`/api/v1/notifications/${mine.id}/read`)).status).toBe(404);
+      expect((await about(admin, r.id))[0].readAt).toBeNull();
+      const before = (await admin.get('/api/v1/notifications/unread-count')).body.data.count as number;
+      const read = await admin.post(`/api/v1/notifications/${mine.id}/read`);
+      expect(read.status).toBe(200);
+      expect(read.body.data.count).toBe(before - 1);
+      expect((await admin.post(`/api/v1/notifications/${mine.id}/read`)).status).toBe(200); // idempotent
+      expect((await about(admin, r.id))[0].readAt).not.toBeNull();
+      expect((await admin.post('/api/v1/notifications/not-a-uuid/read')).status).toBe(400);
+      const request = (await import('supertest')).default;
+      expect((await request(app.getHttpServer()).get('/api/v1/notifications')).status).toBe(401);
+    });
+
+    it('unread filter and read-all work', async () => {
+      const r = await mkSubmitted();
+      ids.push(r.id);
+      const unread = await manager.get('/api/v1/notifications').query({ unread: 'true', pageSize: 100 });
+      expect(unread.body.data.items.every((n: { readAt: string | null }) => n.readAt === null)).toBe(true);
+      expect((await manager.post('/api/v1/notifications/read-all')).status).toBe(200);
+      expect((await manager.get('/api/v1/notifications/unread-count')).body.data.count).toBe(0);
     });
   });
 });

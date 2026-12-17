@@ -1,36 +1,7 @@
-import { getCurrentUser } from "@/lib/auth";
+import { DashboardView } from "@/features/dashboard/dashboard-view";
 
 export const metadata = { title: "Dashboard" };
 
-// Which widgets each role sees. Real numbers arrive with the dashboard API module;
-// for now the shell proves that the page changes by role.
-const WIDGETS: { title: string; permission: string }[] = [
-  { title: "Upcoming sessions", permission: "session:read" },
-  { title: "Pending approvals", permission: "approval:read" },
-  { title: "Outstanding payments", permission: "invoice:read" },
-  { title: "Attendance to record", permission: "attendance:write" },
-];
-
-export default async function DashboardPage() {
-  const user = (await getCurrentUser())!; // layout already guarantees a user
-  const widgets = WIDGETS.filter((w) => user.permissions.includes(w.permission));
-
-  return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome, {user.fullName}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Signed in as {user.role.toLowerCase()}.</p>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {widgets.map((w) => (
-          <section
-            key={w.title}
-            className="rounded-xl border bg-card p-5 text-card-foreground"
-          >
-            <h2 className="text-sm font-medium text-muted-foreground">{w.title}</h2>
-            <p className="mt-3 text-sm text-muted-foreground/70">Data arrives in a later phase.</p>
-          </section>
-        ))}
-      </div>
-    </div>
-  );
+export default function DashboardPage() {
+  return <DashboardView />;
 }

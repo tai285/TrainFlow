@@ -9,6 +9,7 @@ export interface NavItem {
   href: string;
   icon: NavIcon;
   permission?: string;
+  anyPermission?: string[]; // visible when the user holds at least one of these
   ready: boolean; // false = module screen not built yet, shown disabled
 }
 
@@ -25,10 +26,12 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Attendance", href: "/attendance", icon: "attendance", permission: "attendance:read", ready: true },
   { label: "Certificates", href: "/certificates", icon: "certificates", permission: "certificate:read", ready: true },
   { label: "Finance", href: "/finance", icon: "finance", permission: "invoice:read", ready: true },
-  { label: "Reports", href: "/reports", icon: "reports", permission: "report:operations", ready: false },
-  { label: "Settings", href: "/settings", icon: "settings", permission: "user:manage", ready: false },
+  { label: "Reports", href: "/reports", icon: "reports", anyPermission: ["report:operations", "report:finance"], ready: true },
+  { label: "Users", href: "/settings", icon: "settings", permission: "user:manage", ready: true },
 ];
 
 export function visibleNav(permissions: string[]): NavItem[] {
-  return NAV_ITEMS.filter((i) => !i.permission || permissions.includes(i.permission));
+  return NAV_ITEMS.filter((i) =>
+    i.anyPermission ? i.anyPermission.some((p) => permissions.includes(p)) : !i.permission || permissions.includes(i.permission),
+  );
 }
