@@ -47,15 +47,15 @@ describe('PermissionsGuard', () => {
 });
 
 describe('role matrix (business rules)', () => {
-  it('only ADMIN can manage users', () => {
+  it('only administrators can manage users', () => {
     for (const [role, perms] of Object.entries(ROLE_PERMISSIONS)) {
-      expect(perms.includes('user:manage')).toBe(role === 'ADMIN');
+      expect(perms.includes('user:manage')).toBe(role === 'ADMIN' || role === 'SUPER_ADMIN');
     }
   });
 
   it('only MANAGER and ADMIN can decide approvals', () => {
     for (const [role, perms] of Object.entries(ROLE_PERMISSIONS)) {
-      expect(perms.includes('approval:decide')).toBe(role === 'ADMIN' || role === 'MANAGER');
+      expect(perms.includes('approval:decide')).toBe(['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(role));
     }
   });
 
@@ -68,5 +68,13 @@ describe('role matrix (business rules)', () => {
   it('TRAINER has no finance or company access', () => {
     const t = ROLE_PERMISSIONS.TRAINER;
     expect(t.some((p) => p.startsWith('invoice') || p.startsWith('payment') || p.startsWith('company'))).toBe(false);
+  });
+});
+
+describe('system settings', () => {
+  it('only SUPER_ADMIN holds system:manage', () => {
+    for (const [role, perms] of Object.entries(ROLE_PERMISSIONS)) {
+      expect(perms.includes('system:manage')).toBe(role === 'SUPER_ADMIN');
+    }
   });
 });

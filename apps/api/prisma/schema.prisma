@@ -59,7 +59,10 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   role     Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  sessions Session[]
+  sessions         Session[]
+  createdCompanies Company[]
+  trainerProfile   Trainer?
+  auditLogs        AuditLog[]
 
   @@index([roleId])
   @@map("users")
@@ -79,4 +82,274 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+// ---------- Companies (client organisations) ----------
+
+enum CompanyStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Company {
+  id             String        @id @default(uuid()) @db.Uuid
+  reference      String        @unique // COM-000001, from company_ref_seq (see ADR-004)
+  name           String
+  registrationNo String?       @unique @map("registration_no") // unique only when supplied
+  industry       String?
+  email          String?
+  phone          String?
+  address        String?
+  status         CompanyStatus @default(ACTIVE)
+  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById    String?       @map("created_by_id") @db.Uuid
+
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  contacts  CompanyContact[]
+  participants Participant[]
+  sessions     TrainingSession[]
+
+  @@index([status])
+  @@index([name])
+  @@map("companies")
+}
+
+// A company may have several contact people.
+model CompanyContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  name      String
+  email     String?
+  phone     String?
+  jobTitle  String?  @map("job_title")
+  isPrimary Boolean  @default(false) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("company_contacts")
+}
+
+// ---------- Audit trail (append-only; enforced by a DB trigger) ----------
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String // CREATE, UPDATE, ARCHIVE, RESTORE ...
+  entity    String // "Company", "CompanyContact" ...
+  entityId  String   @map("entity_id")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId, createdAt])
+  @@index([userId])
+  @@map("audit_logs")
+}
+
+// ---------- Courses and categories ----------
+
+enum CourseStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model CourseCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  courses Course[]
+
+  @@map("course_categories")
+}
+
+// A course is the catalogue entry ("Excel Advanced"); dated deliveries are TrainingSessions.
+model Course {
+  id              String       @id @default(uuid()) @db.Uuid
+  reference       String       @unique // CRS-000001
+  code            String       @unique // short business code, e.g. XL-ADV
+  name            String
+  categoryId      String       @map("category_id") @db.Uuid
+  description     String?
+  objectives      String? // learning objectives
+  durationDays    Int          @map("duration_days")
+  feeSen          Int          @map("fee_sen") // per participant, integer sen
+  minParticipants Int          @default(1) @map("min_participants")
+  maxParticipants Int          @map("max_participants")
+  status          CourseStatus @default(ACTIVE)
+  archivedAt      DateTime?    @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category CourseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sessions TrainingSession[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@map("courses")
+}
+
+// ---------- Trainers ----------
+
+enum TrainerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Trainer {
+  id             String        @id @default(uuid()) @db.Uuid
+  reference      String        @unique // TRN-000001
+  fullName       String        @map("full_name")
+  email          String        @unique
+  phone          String?
+  expertise      String[] // e.g. {"Excel","Data Analytics"}
+  qualifications String?
+  dailyRateSen   Int           @default(0) @map("daily_rate_sen")
+  status         TrainerStatus @default(ACTIVE)
+  userId         String?       @unique @map("user_id") @db.Uuid // login account, if the trainer has one
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assignments    TrainerAssignment[]
+  unavailability TrainerUnavailability[]
+
+  @@map("trainers")
+}
+
+// Date ranges when a trainer cannot teach (leave, other commitments).
+model TrainerUnavailability {
+  id        String   @id @default(uuid()) @db.Uuid
+  trainerId String   @map("trainer_id") @db.Uuid
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId, startsOn, endsOn])
+  @@map("trainer_unavailability")
+}
+
+// ---------- Participants ----------
+
+enum ParticipantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Participant {
+  id         String            @id @default(uuid()) @db.Uuid
+  reference  String            @unique // PAR-000001
+  companyId  String            @map("company_id") @db.Uuid
+  fullName   String            @map("full_name")
+  email      String? // unique case-insensitively when present (partial index in migration)
+  phone      String?
+  jobTitle   String?           @map("job_title")
+  department String?
+  status     ParticipantStatus @default(ACTIVE)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  enrolments Enrolment[]
+
+  @@index([companyId])
+  @@index([fullName])
+  @@map("participants")
+}
+
+// ---------- Training sessions ----------
+
+enum DeliveryMode {
+  IN_PERSON
+  ONLINE
+}
+
+enum SessionStatus {
+  DRAFT
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model TrainingSession {
+  id           String        @id @default(uuid()) @db.Uuid
+  reference    String        @unique // SES-000001
+  courseId     String        @map("course_id") @db.Uuid
+  companyId    String?       @map("company_id") @db.Uuid // set for in-house sessions run for one client
+  startsAt     DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt       DateTime      @map("ends_at") @db.Timestamptz(6)
+  deliveryMode DeliveryMode  @default(IN_PERSON) @map("delivery_mode")
+  venue        String?
+  onlineUrl    String?       @map("online_url")
+  capacity     Int
+  status       SessionStatus @default(DRAFT)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course      Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  company     Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  assignments TrainerAssignment[]
+  enrolments  Enrolment[]
+
+  @@index([courseId])
+  @@index([startsAt])
+  @@index([status])
+  @@map("training_sessions")
+}
+
+model TrainerAssignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  trainerId String   @map("trainer_id") @db.Uuid
+  feeSen    Int      @default(0) @map("fee_sen")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  trainer Trainer         @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, trainerId])
+  @@index([trainerId])
+  @@map("trainer_assignments")
+}
+
+// ---------- Enrolments ----------
+
+enum EnrolmentStatus {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+  COMPLETED
+}
+
+model Enrolment {
+  id            String          @id @default(uuid()) @db.Uuid
+  reference     String          @unique // ENR-000001
+  sessionId     String          @map("session_id") @db.Uuid
+  participantId String          @map("participant_id") @db.Uuid
+  status        EnrolmentStatus
+  createdById   String?         @map("created_by_id") @db.Uuid
+  cancelledAt   DateTime?       @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById String?         @map("cancelled_by_id") @db.Uuid
+  cancelReason  String?         @map("cancel_reason")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session     TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  participant Participant     @relation(fields: [participantId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, status])
+  @@index([participantId])
+  @@map("enrolments")
 }

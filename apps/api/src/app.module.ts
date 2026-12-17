@@ -1,13 +1,30 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AllExceptionsFilter } from './common/http-exception.filter.js';
 import { ResponseInterceptor } from './common/response.interceptor.js';
+import { CompaniesModule } from './companies/companies.module.js';
+import { CoursesModule } from './courses/courses.module.js';
 import { PrismaModule } from './database/prisma.module.js';
+import { EnrolmentsModule } from './enrolments/enrolments.module.js';
 import { HealthController } from './health/health.controller.js';
+import { ParticipantsModule } from './participants/participants.module.js';
+import { SessionsModule } from './sessions/sessions.module.js';
+import { TrainersModule } from './trainers/trainers.module.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [
+    PrismaModule,
+    AuditModule,
+    AuthModule,
+    CompaniesModule,
+    CoursesModule,
+    ParticipantsModule,
+    TrainersModule,
+    SessionsModule,
+    EnrolmentsModule,
+  ],
   controllers: [HealthController],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },

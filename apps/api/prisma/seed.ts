@@ -5,6 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/client.js';
 import {
   PERMISSIONS,
+  ROLE_LABELS,
   ROLE_NAMES,
   ROLE_PERMISSIONS,
   type RoleName,
@@ -19,6 +20,7 @@ const prisma = new PrismaClient({
 // Demo-only credentials for local development. Never use these anywhere real.
 const DEMO_PASSWORD = 'TrainFlow-Demo-1';
 const DEMO_USERS: { email: string; fullName: string; role: RoleName }[] = [
+  { email: 'superadmin@trainflow.test', fullName: 'Sam Superadmin', role: 'SUPER_ADMIN' },
   { email: 'admin@trainflow.test', fullName: 'Alice Admin', role: 'ADMIN' },
   { email: 'ops@trainflow.test', fullName: 'Omar Operations', role: 'OPERATIONS' },
   { email: 'manager@trainflow.test', fullName: 'Mei Manager', role: 'MANAGER' },
@@ -26,24 +28,24 @@ const DEMO_USERS: { email: string; fullName: string; role: RoleName }[] = [
   { email: 'trainer@trainflow.test', fullName: 'Tina Trainer', role: 'TRAINER' },
 ];
 
-// Idempotent: safe to run many times (upserts, not inserts).
+// Idempotent: safe to run many times. Role permissions are synced EXACTLY,
+// so removing a permission from permissions.ts removes it from the database too.
 async function main() {
   for (const key of PERMISSIONS) {
-    await prisma.permission.upsert({
-      where: { key },
-      update: {},
-      create: { key },
-    });
+    await prisma.permission.upsert({ where: { key }, update: {}, create: { key } });
   }
 
   for (const name of ROLE_NAMES) {
     const role = await prisma.role.upsert({
       where: { name },
-      update: {},
-      create: { name },
+      update: { description: ROLE_LABELS[name] },
+      create: { name, description: ROLE_LABELS[name] },
     });
     const perms = await prisma.permission.findMany({
       where: { key: { in: [...ROLE_PERMISSIONS[name]] } },
+    });
+    await prisma.rolePermission.deleteMany({
+      where: { roleId: role.id, permissionId: { notIn: perms.map((p) => p.id) } },
     });
     await prisma.rolePermission.createMany({
       data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })),
@@ -56,8 +58,26 @@ async function main() {
     const role = await prisma.role.findUniqueOrThrow({ where: { name: u.role } });
     await prisma.user.upsert({
       where: { email: u.email },
-      update: {},
+      update: { roleId: role.id },
       create: { email: u.email, fullName: u.fullName, passwordHash, roleId: role.id },
+    });
+  }
+
+  // The demo trainer login owns a trainer profile (so "my sessions" works).
+  const trainerUser = await prisma.user.findUniqueOrThrow({ where: { email: 'trainer@trainflow.test' } });
+  const hasProfile = await prisma.trainer.findUnique({ where: { userId: trainerUser.id } });
+  if (!hasProfile) {
+    const [{ n }] = await prisma.$queryRaw<{ n: bigint }[]>`SELECT nextval('trainer_ref_seq') AS n`;
+    await prisma.trainer.create({
+      data: {
+        reference: `TRN-${String(n).padStart(6, '0')}`,
+        fullName: trainerUser.fullName,
+        email: trainerUser.email,
+        expertise: ['Microsoft Excel', 'Data Analytics'],
+        qualifications: 'Microsoft Certified Trainer (fictional)',
+        dailyRateSen: 150000,
+        userId: trainerUser.id,
+      },
     });
   }
 

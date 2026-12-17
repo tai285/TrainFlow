@@ -2,6 +2,7 @@
 // Used by the seed script and (later) by guards and tests.
 
 export const ROLE_NAMES = [
+  'SUPER_ADMIN',
   'ADMIN',
   'OPERATIONS',
   'MANAGER',
@@ -11,6 +12,7 @@ export const ROLE_NAMES = [
 export type RoleName = (typeof ROLE_NAMES)[number];
 
 export const PERMISSIONS = [
+  'system:manage',
   'user:manage',
   'dashboard:read',
   'company:read',
@@ -19,6 +21,8 @@ export const PERMISSIONS = [
   'participant:write',
   'course:read',
   'course:write',
+  'trainer:read',
+  'trainer:write',
   'session:read',
   'session:write',
   'enrolment:read',
@@ -42,6 +46,8 @@ const OPS_READ_WRITE: PermissionKey[] = [
   'participant:write',
   'course:read',
   'course:write',
+  'trainer:read',
+  'trainer:write',
   'session:read',
   'session:write',
   'enrolment:read',
@@ -49,7 +55,9 @@ const OPS_READ_WRITE: PermissionKey[] = [
 ];
 
 export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
-  ADMIN: PERMISSIONS,
+  SUPER_ADMIN: PERMISSIONS,
+  // Administrators run the business but cannot change system-level settings.
+  ADMIN: PERMISSIONS.filter((p) => p !== 'system:manage'),
   OPERATIONS: [
     ...OPS_READ_WRITE,
     'dashboard:read',
@@ -62,6 +70,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
     'company:read',
     'participant:read',
     'course:read',
+    'trainer:read',
     'session:read',
     'enrolment:read',
     'approval:read',
@@ -77,4 +86,13 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
     'report:finance',
   ],
   TRAINER: ['dashboard:read', 'session:read', 'attendance:read', 'attendance:write'],
+};
+
+export const ROLE_LABELS: Record<RoleName, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Administrator',
+  OPERATIONS: 'Operations Staff',
+  MANAGER: 'Manager',
+  FINANCE: 'Finance Staff',
+  TRAINER: 'Trainer',
 };
