@@ -36,5 +36,5 @@ AI-assisted training operations platform (fictional provider; not an official HR
 ## Git rules
 - Conventional Commits: `type(scope): subject`, imperative, lowercase, <=72 chars.
 - Never commit, push or open a PR unless asked. No AI attribution in commits, PRs, code or docs.
-- No CI/CD pipelines; verification is local.
+- GitHub Actions CI is allowed for this repo (explicitly requested; overrides the global "no CI" default). CI must only call the same scripts run locally (`pnpm verify`).
 - Never commit secrets.

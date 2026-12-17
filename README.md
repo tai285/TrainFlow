@@ -10,6 +10,7 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 ## Status
 - Phase 0: requirements, ADRs, ERD (done)
 - Phase 1: API foundation (Prisma schema, seed, login/logout/me, RBAC guards) and web login + role-aware dashboard shell (done)
+- Phase 2: Companies API (CRUD, contacts, archive, audit trail, search and pagination) done; company screens next
 
 ## Repository layout
 ```
