@@ -3619,6 +3619,60 @@
         }
       }
     },
+    "/api/v1/invoices/{id}/pdf": {
+      "get": {
+        "operationId": "FinanceController_pdf",
+        "tags": [
+          "Finance"
+        ],
+        "summary": "GET /invoices/{id}/pdf",
+        "description": "Requires: invoice:read.",
+        "x-permissions": [
+          "invoice:read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File download",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/NotSignedIn"
+          },
+          "403": {
+            "$ref": "#/components/responses/MissingPermission"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/api/v1/invoices/{id}/void": {
       "post": {
         "operationId": "FinanceController_void",

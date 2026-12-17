@@ -7,6 +7,8 @@ import { Field } from "@/components/form-field";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { Download, Pencil } from "lucide-react";
+import { InvoiceEditDialog } from "./invoice-edit-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +29,7 @@ const METHODS: { value: PaymentMethod; label: string }[] = [
 const methodLabel = (m: PaymentMethod) => METHODS.find((x) => x.value === m)?.label ?? m;
 const todayMy = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 
-type Dialogue = { kind: "pay" } | { kind: "void" } | { kind: "reverse"; payment: PaymentRow } | null;
+type Dialogue = { kind: "edit" } | { kind: "pay" } | { kind: "void" } | { kind: "reverse"; payment: PaymentRow } | null;
 
 export function InvoiceDetail({ id }: { id: string }) {
   const qc = useQueryClient();
@@ -71,6 +73,10 @@ export function InvoiceDetail({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={inv.status} />
             {inv.isOverdue && <Badge variant="destructive">Overdue</Badge>}
+            {canWrite && inv.status === "DRAFT" && <Button variant="outline" onClick={() => setDialogue({ kind: "edit" })}><Pencil className="size-4" /> Edit</Button>}
+            {inv.status !== "DRAFT" && (
+              <Button asChild variant="outline"><a href={`/api/v1/invoices/${id}/pdf`} download><Download className="size-4" /> PDF</a></Button>
+            )}
             {canWrite && inv.status === "DRAFT" && <Button disabled={issue.isPending} onClick={() => issue.mutate()}>{issue.isPending ? "Issuing…" : "Issue invoice"}</Button>}
             {canPay && payable && <Button onClick={() => setDialogue({ kind: "pay" })}>Record payment</Button>}
             {canWrite && inv.status !== "VOID" && inv.paidSen === 0 && <Button variant="outline" onClick={() => setDialogue({ kind: "void" })}>Void</Button>}
@@ -134,7 +140,8 @@ export function InvoiceDetail({ id }: { id: string }) {
           )}
         </CardContent>
       </Card>
-      <Dialog open={!!dialogue} onOpenChange={(o) => !o && setDialogue(null)}>
+      <InvoiceEditDialog invoice={inv} open={dialogue?.kind === "edit"} onOpenChange={(o) => !o && setDialogue(null)} />
+      <Dialog open={!!dialogue && dialogue.kind !== "edit"} onOpenChange={(o) => !o && setDialogue(null)}>
         <DialogContent>
           {dialogue?.kind === "pay" && <PayBody invoice={inv} onClose={() => setDialogue(null)} onDone={refresh} />}
           {dialogue?.kind === "void" && <ReasonBody title={`Void ${inv.reference}?`} hint="A void invoice cannot be issued or paid. The record is kept." action="Void invoice" url={`/invoices/${id}/void`} onClose={() => setDialogue(null)} onDone={refresh} />}

@@ -259,4 +259,51 @@ describe('Finance: invoices and payments (e2e, real database)', () => {
       expect((await getInv(inv.id)).isOverdue).toBe(false);
     });
   });
+
+  describe('invoice PDF', () => {
+    const pdfOf = (who: Agent, id: string) =>
+      who.get(`/api/v1/invoices/${id}/pdf`).buffer(true).parse((res, cb) => {
+        const parts: Buffer[] = [];
+        res.on('data', (d: Buffer) => parts.push(d));
+        res.on('end', () => cb(null, Buffer.concat(parts)));
+      });
+
+    it('an issued invoice downloads as a PDF named after its reference', async () => {
+      const inv = await mkIssued();
+      const r = await pdfOf(finance, inv.id);
+      expect(r.status).toBe(200);
+      expect(r.headers['content-type']).toContain('application/pdf');
+      expect(r.headers['content-disposition']).toContain(`${inv.reference}.pdf`);
+      expect((r.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+      expect((await pdfOf(admin, inv.id)).status).toBe(200);
+    });
+
+    it('part-paid, paid and void invoices all render', async () => {
+      const part = await mkIssued();
+      await pay(part.id, 100_000);
+      expect((await pdfOf(finance, part.id)).status).toBe(200);
+      const paid = await mkIssued();
+      await pay(paid.id, paid.totalSen);
+      expect((await pdfOf(finance, paid.id)).status).toBe(200);
+      const voided = await mkIssued();
+      expect((await finance.post(`/api/v1/invoices/${voided.id}/void`).send({ reason: 'Raised in error' })).status).toBe(200);
+      expect((await pdfOf(finance, voided.id)).status).toBe(200);
+    });
+
+    it('a draft has no PDF yet (409), an unknown id is 404', async () => {
+      const draft = await mkInvoice();
+      const r = await finance.get(`/api/v1/invoices/${draft.id}/pdf`);
+      expect(r.status).toBe(409);
+      expect(r.body.error.code).toBe('INVOICE_NOT_ISSUED');
+      expect((await finance.get('/api/v1/invoices/00000000-0000-4000-8000-000000000000/pdf')).status).toBe(404);
+      expect((await finance.get('/api/v1/invoices/not-a-uuid/pdf')).status).toBe(400);
+    });
+
+    it('only people who can read invoices may download one (403 / 401)', async () => {
+      const inv = await mkIssued();
+      expect((await ops.get(`/api/v1/invoices/${inv.id}/pdf`)).status).toBe(403);
+      expect((await manager.get(`/api/v1/invoices/${inv.id}/pdf`)).status).toBe(403);
+      expect((await request(app.getHttpServer()).get(`/api/v1/invoices/${inv.id}/pdf`)).status).toBe(401);
+    });
+  });
 });

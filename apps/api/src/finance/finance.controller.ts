@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser, RequirePermissions } from '../common/decorators.js';
@@ -39,6 +40,15 @@ export class FinanceController {
   @RequirePermissions('invoice:read')
   get(@Param('id', id()) invoiceId: string) {
     return this.finance.get(invoiceId);
+  }
+
+  @Get('invoices/:id/pdf')
+  @RequirePermissions('invoice:read')
+  async pdf(@Param('id', id()) invoiceId: string, @Res() res: Response) {
+    const { filename, buffer } = await this.finance.pdf(invoiceId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
   }
 
   @Patch('invoices/:id')

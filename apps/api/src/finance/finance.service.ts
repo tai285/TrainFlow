@@ -5,6 +5,7 @@ import { pageMeta } from '../common/pagination.js';
 import { nextReference } from '../common/reference.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Invoice, InvoiceStatus, Prisma } from '../generated/client.js';
+import { renderInvoicePdf } from './invoice-pdf.js';
 import {
   MAX_TOTAL_SEN,
   type CreateInvoiceDto,
@@ -264,6 +265,23 @@ export class FinanceService {
       this.prisma.invoice.count({ where }),
     ]);
     return { items: rows.map((r) => ({ ...view(r), company: r.company })), meta: pageMeta(q.page, q.pageSize, total) };
+  }
+
+  async pdf(id: string): Promise<{ filename: string; buffer: Buffer }> {
+    const i = await this.get(id);
+    if (i.status === 'DRAFT') {
+      throw new ConflictException({ code: 'INVOICE_NOT_ISSUED', message: 'A draft invoice has no PDF yet. Issue it first.' });
+    }
+    const company = await this.prisma.company.findUniqueOrThrow({
+      where: { id: i.company.id }, select: { name: true, reference: true, address: true, registrationNo: true, email: true, phone: true },
+    });
+    const buffer = await renderInvoicePdf({
+      reference: i.reference, status: i.status, issuedAt: i.issuedAt, dueDate: i.dueDate, voidReason: i.voidReason,
+      sessionReference: i.session?.reference ?? null, company, lines: i.lines, taxRateBp: i.taxRateBp,
+      subtotalSen: i.subtotalSen, taxSen: i.taxSen, totalSen: i.totalSen, paidSen: i.paidSen,
+      payments: i.payments.map((p) => ({ paidOn: p.paidOn, method: p.method, amountSen: p.amountSen, status: p.status, reference: p.reference })),
+    });
+    return { filename: `${i.reference}.pdf`, buffer };
   }
 
   async get(id: string) {
