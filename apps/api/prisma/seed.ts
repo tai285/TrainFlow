@@ -86,6 +86,16 @@ async function main() {
     await prisma.courseCategory.upsert({ where: { name }, update: {}, create: { name } });
   }
 
+  // Default approval chain, only if nobody has configured one yet (never overwrite an admin's choice).
+  if ((await prisma.approvalStepTemplate.count()) === 0) {
+    await prisma.approvalStepTemplate.createMany({
+      data: [
+        { stepOrder: 1, name: 'Operations review', roleName: 'OPERATIONS' },
+        { stepOrder: 2, name: 'Manager approval', roleName: 'MANAGER' },
+      ],
+    });
+  }
+
   console.log(
     `Seeded ${PERMISSIONS.length} permissions, ${ROLE_NAMES.length} roles, ${DEMO_USERS.length} demo users.`,
   );

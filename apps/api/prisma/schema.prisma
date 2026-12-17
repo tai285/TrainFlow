@@ -63,6 +63,8 @@ model User {
   createdCompanies Company[]
   trainerProfile   Trainer?
   auditLogs        AuditLog[]
+  requestsCreated  TrainingRequest[] @relation("RequestCreator")
+  approvalsDecided ApprovalStep[]
 
   @@index([roleId])
   @@map("users")
@@ -110,6 +112,7 @@ model Company {
   contacts  CompanyContact[]
   participants Participant[]
   sessions     TrainingSession[]
+  requests     TrainingRequest[]
 
   @@index([status])
   @@index([name])
@@ -191,6 +194,7 @@ model Course {
 
   category CourseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   sessions TrainingSession[]
+  requests TrainingRequest[]
 
   @@index([categoryId])
   @@index([status])
@@ -352,4 +356,91 @@ model Enrolment {
   @@index([sessionId, status])
   @@index([participantId])
   @@map("enrolments")
+}
+
+// ---------- Training requests and approvals ----------
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum RequestSource {
+  MANUAL
+  AI_EMAIL
+}
+
+enum ApprovalStepStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SKIPPED // never reached because an earlier step rejected, or the request was cancelled
+}
+
+// A client's ask for training. The course is optional because an emailed request
+// may describe a topic that is not in the catalogue yet.
+model TrainingRequest {
+  id               String        @id @default(uuid()) @db.Uuid
+  reference        String        @unique // REQ-000001
+  companyId        String        @map("company_id") @db.Uuid
+  courseId         String?       @map("course_id") @db.Uuid
+  topic            String
+  participantCount Int           @map("participant_count")
+  preferredStart   DateTime?     @map("preferred_start") @db.Date
+  preferredEnd     DateTime?     @map("preferred_end") @db.Date
+  deliveryMode     DeliveryMode  @default(IN_PERSON) @map("delivery_mode")
+  venue            String?
+  notes            String?
+  estimatedFeeSen  Int?          @map("estimated_fee_sen") // course fee x headcount, integer sen
+  source           RequestSource @default(MANUAL)
+  status           RequestStatus @default(DRAFT)
+  createdById      String        @map("created_by_id") @db.Uuid
+  submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  decidedAt        DateTime?     @map("decided_at") @db.Timestamptz(6)
+  cancelReason     String?       @map("cancel_reason")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  course    Course?        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy User           @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  steps     ApprovalStep[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("training_requests")
+}
+
+// The configurable approval chain. Editing it never changes requests already in flight,
+// because submitting a request copies the active steps into approval_steps.
+model ApprovalStepTemplate {
+  id        String  @id @default(uuid()) @db.Uuid
+  stepOrder Int     @unique @map("step_order")
+  name      String
+  roleName  String  @map("role_name") // who may decide: this role (admins may always decide)
+
+  @@map("approval_step_templates")
+}
+
+model ApprovalStep {
+  id          String             @id @default(uuid()) @db.Uuid
+  requestId   String             @map("request_id") @db.Uuid
+  stepOrder   Int                @map("step_order")
+  name        String
+  roleName    String             @map("role_name")
+  status      ApprovalStepStatus @default(PENDING)
+  decidedById String?            @map("decided_by_id") @db.Uuid
+  comment     String?
+  decidedAt   DateTime?          @map("decided_at") @db.Timestamptz(6)
+
+  request   TrainingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  decidedBy User?           @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, stepOrder])
+  @@index([status])
+  @@map("approval_steps")
 }

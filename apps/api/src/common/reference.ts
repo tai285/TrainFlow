@@ -9,6 +9,7 @@ const SEQUENCES = {
   TRN: 'trainer_ref_seq',
   SES: 'session_ref_seq',
   ENR: 'enrolment_ref_seq',
+  REQ: 'request_ref_seq',
 } as const;
 export type ReferencePrefix = keyof typeof SEQUENCES;
 

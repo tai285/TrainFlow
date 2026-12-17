@@ -8,6 +8,7 @@ import { CompaniesModule } from './companies/companies.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { EnrolmentsModule } from './enrolments/enrolments.module.js';
+import { RequestsModule } from './requests/requests.module.js';
 import { HealthController } from './health/health.controller.js';
 import { ParticipantsModule } from './participants/participants.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
@@ -24,6 +25,7 @@ import { TrainersModule } from './trainers/trainers.module.js';
     TrainersModule,
     SessionsModule,
     EnrolmentsModule,
+    RequestsModule,
   ],
   controllers: [HealthController],
   providers: [

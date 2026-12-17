@@ -53,9 +53,9 @@ describe('role matrix (business rules)', () => {
     }
   });
 
-  it('only MANAGER and ADMIN can decide approvals', () => {
+  it('only OPERATIONS, MANAGER and admins can decide approvals', () => {
     for (const [role, perms] of Object.entries(ROLE_PERMISSIONS)) {
-      expect(perms.includes('approval:decide')).toBe(['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(role));
+      expect(perms.includes('approval:decide')).toBe(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'OPERATIONS'].includes(role));
     }
   });
 
