@@ -175,6 +175,8 @@ export interface TrainingRequestRow {
   source: "MANUAL" | "AI_EMAIL";
   status: RequestStatus;
   cancelReason: string | null;
+  sessionId: string | null;
+  session: { id: string; reference: string; status: string } | null;
   createdAt: string;
   submittedAt: string | null;
   company: { id: string; name: string; reference?: string };

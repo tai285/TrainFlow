@@ -179,7 +179,8 @@ export class SessionsService {
 
   // ----- writes -----
 
-  async create(dto: CreateSessionDto, user: AuthUser) {
+  // Runs inside the caller's transaction so a request can be turned into a session atomically.
+  async createInTx(tx: Db, dto: CreateSessionDto, user: AuthUser) {
     const course = await this.courses.getSchedulable(dto.courseId);
     const capacity = dto.capacity ?? course.maxParticipants;
     if (capacity > course.maxParticipants) {
@@ -188,29 +189,31 @@ export class SessionsService {
     assertShape(dto);
     if (dto.companyId) await this.companies.assertActive(dto.companyId);
 
-    const id = await this.prisma.$transaction(async (tx) => {
-      const session = await tx.trainingSession.create({
-        data: {
-          reference: await nextReference(tx, 'SES'),
-          courseId: dto.courseId,
-          companyId: dto.companyId ?? null,
-          startsAt: dto.startsAt,
-          endsAt: dto.endsAt,
-          deliveryMode: dto.deliveryMode,
-          venue: dto.venue ?? null,
-          onlineUrl: dto.onlineUrl ?? null,
-          capacity,
-        },
-      });
-      for (const trainerId of [...new Set(dto.trainerIds)].sort()) {
-        await this.assignInTx(tx, session, trainerId, undefined);
-      }
-      await this.audit.record(tx, {
-        userId: user.id, action: 'CREATE', entity: 'TrainingSession', entityId: session.id, after: snapshot(session),
-      });
-      return session.id;
+    const session = await tx.trainingSession.create({
+      data: {
+        reference: await nextReference(tx, 'SES'),
+        courseId: dto.courseId,
+        companyId: dto.companyId ?? null,
+        startsAt: dto.startsAt,
+        endsAt: dto.endsAt,
+        deliveryMode: dto.deliveryMode,
+        venue: dto.venue ?? null,
+        onlineUrl: dto.onlineUrl ?? null,
+        capacity,
+      },
     });
-    return this.get(id, user);
+    for (const trainerId of [...new Set(dto.trainerIds)].sort()) {
+      await this.assignInTx(tx, session, trainerId, undefined);
+    }
+    await this.audit.record(tx, {
+      userId: user.id, action: 'CREATE', entity: 'TrainingSession', entityId: session.id, after: snapshot(session),
+    });
+    return session;
+  }
+
+  async create(dto: CreateSessionDto, user: AuthUser) {
+    const session = await this.prisma.$transaction((tx) => this.createInTx(tx, dto, user));
+    return this.get(session.id, user);
   }
 
   async update(id: string, dto: UpdateSessionDto, user: AuthUser) {

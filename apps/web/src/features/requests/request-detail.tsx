@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Mail, MapPin, Pencil, Send, Users, Video } from "lucide-react";
+import { CalendarClock, CalendarPlus, Mail, MapPin, Pencil, Send, Users, Video } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/form-field";
@@ -16,6 +17,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import type { TrainingRequestRow } from "@/lib/types";
 import { useCan } from "@/lib/user-context";
+import { CreateSessionDialog } from "./create-session-dialog";
 import { RequestFormDialog } from "./request-form-dialog";
 import { RequestHistory } from "./request-history";
 
@@ -24,6 +26,9 @@ type ActionKind = "APPROVED" | "REJECTED" | "CANCEL";
 export function RequestDetail({ id }: { id: string }) {
   const qc = useQueryClient();
   const canWrite = useCan("request:write");
+  const canWriteSessions = useCan("session:write");
+  const canSchedule = canWrite && canWriteSessions;
+  const [sessionOpen, setSessionOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [action, setAction] = useState<ActionKind | null>(null);
 
@@ -75,6 +80,9 @@ export function RequestDetail({ id }: { id: string }) {
                 <Send className="size-4" /> {submit.isPending ? "Submitting…" : "Submit for approval"}
               </Button>
             )}
+            {canSchedule && r.status === "APPROVED" && !r.session && r.course && (
+              <Button onClick={() => setSessionOpen(true)}><CalendarPlus className="size-4" /> Create session</Button>
+            )}
             {canWrite && isOpen && <Button variant="outline" onClick={() => setAction("CANCEL")}>Cancel request</Button>}
           </div>
         }
@@ -98,6 +106,13 @@ export function RequestDetail({ id }: { id: string }) {
               {r.source === "AI_EMAIL" && <Mail className="mt-0.5 size-4 text-muted-foreground" />}
               <span>Created by {r.createdBy.fullName} on {formatDateTime(r.createdAt)}</span>
             </div>
+            {r.session && (
+              <p className="sm:col-span-2"><span className="text-muted-foreground">Session: </span>
+                <Link className="underline" href={`/sessions/${r.session.id}`}>{r.session.reference}</Link></p>
+            )}
+            {r.status === "APPROVED" && !r.session && !r.course && (
+              <p className="sm:col-span-2 text-muted-foreground">Not in the catalogue, so create the session by hand from Training Sessions.</p>
+            )}
             {r.notes && <p className="sm:col-span-2"><span className="text-muted-foreground">Notes: </span>{r.notes}</p>}
             {r.cancelReason && <p className="sm:col-span-2"><span className="text-muted-foreground">Cancelled because: </span>{r.cancelReason}</p>}
           </CardContent>
@@ -143,6 +158,7 @@ export function RequestDetail({ id }: { id: string }) {
       </Card>
 
       <RequestFormDialog open={editOpen} onOpenChange={setEditOpen} request={r} />
+      <CreateSessionDialog request={r} open={sessionOpen} onOpenChange={setSessionOpen} />
       <Dialog open={!!action} onOpenChange={(o) => !o && setAction(null)}>
         <DialogContent>
           {action && <ActionBody key={action} kind={action} requestId={r.id} onClose={() => setAction(null)} onDone={refresh} />}

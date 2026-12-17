@@ -70,6 +70,7 @@ describe('Training requests and approvals (e2e, real database)', () => {
     const mine = await prisma.trainingRequest.findMany({ where: { company: { name: { startsWith: TAG } } }, select: { id: true } });
     await purgeNotificationTraces(prisma, mine.map((m) => `/requests/${m.id}`));
     await prisma.trainingRequest.deleteMany({ where: { company: { name: { startsWith: TAG } } } }); // steps cascade
+    await prisma.trainingSession.deleteMany({ where: { course: { code: { startsWith: `E2${RUN}` } } } });
     await prisma.course.deleteMany({ where: { code: { startsWith: `E2${RUN}` } } });
     await prisma.courseCategory.deleteMany({ where: { name: { startsWith: TAG } } });
     await prisma.company.deleteMany({ where: { name: { startsWith: TAG } } });
@@ -401,6 +402,91 @@ describe('Training requests and approvals (e2e, real database)', () => {
       expect(unread.body.data.items.every((n: { readAt: string | null }) => n.readAt === null)).toBe(true);
       expect((await manager.post('/api/v1/notifications/read-all')).status).toBe(200);
       expect((await manager.get('/api/v1/notifications/unread-count')).body.data.count).toBe(0);
+    });
+  });
+
+  describe('scheduling an approved request', () => {
+    const SLOT = Date.UTC(2047, 0, 1) + (Date.now() % 200) * 5 * 86_400_000;
+    let slotN = 0;
+    const slot = () => {
+      const start = new Date(SLOT + ++slotN * 3 * 86_400_000 + 8 * 3_600_000);
+      return { startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 8 * 3_600_000).toISOString() };
+    };
+    const mkApproved = async (over: Record<string, unknown> = {}) => {
+      const r = await mkSubmitted({ venue: 'Client site, Shah Alam', ...over });
+      expect((await decide(admin, r.id, 'APPROVED')).status).toBe(200);
+      expect((await decide(manager, r.id, 'APPROVED')).status).toBe(200);
+      return r;
+    };
+    const schedule = (who: Agent, id: string, body: Record<string, unknown> = slot()) =>
+      who.post(`/api/v1/training-requests/${id}/create-session`).send(body);
+    const sessionsFor = (cid: string) => prisma.trainingSession.count({ where: { companyId: cid } });
+
+    it('only approved requests can be scheduled', async () => {
+      const draft = await mkRequest();
+      expect((await schedule(ops, draft.id)).body.error.code).toBe('REQUEST_NOT_APPROVED');
+      const submitted = await mkSubmitted();
+      expect((await schedule(ops, submitted.id)).status).toBe(409);
+    });
+
+    it('needs both request and session write permission (backend 403)', async () => {
+      const r = await mkApproved();
+      expect((await schedule(manager, r.id)).status).toBe(403);
+      expect((await schedule(finance, r.id)).status).toBe(403);
+      expect((await schedule(trainer, r.id)).status).toBe(403);
+      expect((await (await import('supertest')).default(app.getHttpServer()).post(`/api/v1/training-requests/${r.id}/create-session`).send(slot())).status).toBe(401);
+    });
+
+    it('creates an in-house session from the request, once, and keeps the request APPROVED', async () => {
+      const r = await mkApproved({ participantCount: 12 });
+      const res = await schedule(ops, r.id);
+      expect(res.status).toBe(201);
+      const session = (await ops.get(`/api/v1/sessions/${res.body.data.sessionId}`)).body.data;
+      expect(session).toMatchObject({ courseId, companyId, capacity: 12, deliveryMode: 'IN_PERSON', venue: 'Client site, Shah Alam', status: 'DRAFT' });
+      const after = await getReq(r.id);
+      expect(after.status).toBe('APPROVED');
+      expect(after.session).toMatchObject({ id: session.id, reference: session.reference });
+
+      const again = await schedule(ops, r.id);
+      expect(again.status).toBe(409);
+      expect(again.body.error.code).toBe('SESSION_ALREADY_CREATED');
+      const logs = await prisma.auditLog.findMany({ where: { entity: 'TrainingRequest', entityId: r.id, action: 'SCHEDULE' } });
+      expect(logs).toHaveLength(1);
+    });
+
+    it('a failure leaves nothing behind: no session, request still unscheduled', async () => {
+      const r = await mkApproved();
+      const before = await sessionsFor(companyId);
+      expect((await schedule(ops, r.id, { ...slot(), capacity: 31 })).status).toBe(400); // course maximum is 30
+      const { startsAt, endsAt } = slot();
+      expect((await schedule(ops, r.id, { startsAt: endsAt, endsAt: startsAt })).status).toBe(400); // ends before it starts
+      expect((await schedule(ops, r.id, { startsAt: 'next week' })).status).toBe(400);
+      expect(await sessionsFor(companyId)).toBe(before);
+      expect((await getReq(r.id)).session).toBeNull();
+      expect((await schedule(ops, r.id)).status).toBe(201); // and it can still be scheduled properly afterwards
+    });
+
+    it('a request with no catalogue course must be scheduled by hand', async () => {
+      const r = await mkApproved({ courseId: null, topic: `${TAG} bespoke workshop` });
+      const res = await schedule(ops, r.id);
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('NO_CATALOGUE_COURSE');
+    });
+
+    it('five simultaneous attempts create exactly one session', async () => {
+      const r = await mkApproved();
+      const before = await sessionsFor(companyId);
+      const body = slot();
+      const results = await Promise.all(Array.from({ length: 5 }, (_, i) => schedule(i % 2 ? ops : admin, r.id, body)));
+      expect(results.filter((x) => x.status === 201)).toHaveLength(1);
+      expect(results.filter((x) => x.status === 409)).toHaveLength(4);
+      expect(await sessionsFor(companyId)).toBe(before + 1);
+    });
+
+    it('the database refuses a session link on a request that is not approved', async () => {
+      const r = await mkSubmitted();
+      const other = await prisma.trainingSession.findFirstOrThrow({ where: { companyId } });
+      await expect(prisma.trainingRequest.update({ where: { id: r.id }, data: { sessionId: other.id } })).rejects.toThrow();
     });
   });
 });

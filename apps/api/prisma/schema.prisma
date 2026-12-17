@@ -319,6 +319,7 @@ model TrainingSession {
   attendance   Attendance[]
   certificates Certificate[]
   invoices     Invoice[]
+  request      TrainingRequest?
 
   @@index([courseId])
   @@index([startsAt])
@@ -415,15 +416,17 @@ model TrainingRequest {
   createdById      String        @map("created_by_id") @db.Uuid
   submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
   decidedAt        DateTime?     @map("decided_at") @db.Timestamptz(6)
+  sessionId        String?       @unique @map("session_id") @db.Uuid // set once an approved request has been scheduled
   cancelReason     String?       @map("cancel_reason")
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  company      Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  course       Course?        @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  createdBy    User           @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  course       Course?          @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
   steps        ApprovalStep[]
   aiExtraction AiExtraction?
+  session      TrainingSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
 
   @@index([companyId])
   @@index([status])

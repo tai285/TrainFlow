@@ -28,7 +28,7 @@ Last updated: 2026-12-17.
 | Enrolments API (duplicate, capacity, waitlist, cancel, promote) | Tested | e2e incl. 10 parallel requests into 3 seats -> exactly 3 succeed |
 | Enrolments UI | Verified | Browser: enrol dialog with waitlist warning, cancel with reason, promote, enrolments list |
 | Training requests API + UI (create, edit draft, submit, cancel, history) | Verified | 27 e2e in WSL; browser: validation, create (fee 10 x RM1250.50 = RM12,505.00), submit, history timeline |
-| Approval workflow (configurable chain, no self-approval, four-eyes, transaction-safe) | Verified | e2e incl. 6 parallel approvals by one person -> exactly 1 succeeds, approve vs reject race -> 1 decision; browser: ops blocked as creator, admin approves step 1 then blocked from step 2, manager completes -> APPROVED. ADR-005 |
+| Approval workflow (configurable chain, no self-approval, four-eyes, transaction-safe, approved request -> session) | Verified | e2e incl. 6 parallel approvals by one person -> exactly 1 succeeds, approve vs reject race -> 1 decision; browser: ops blocked as creator, admin approves step 1 then blocked from step 2, manager completes -> APPROVED. ADR-005 |
 | Attendance API + UI | Verified | 8 e2e (rules, trainer scoping, corrections audited, concurrent marks -> 1 row); browser: mark roster, mark remaining present, save |
 | Certificates (issue, PDF, revoke, public verify page) | Verified | 6 e2e (only attendees, idempotent under 4 parallel issues, snapshot survives rename, valid PDF, revoke, DB constraint); browser: issue 2 of 3 (absent person skipped), public verify page, list |
 | Finance: invoices and payments | Verified | 22 e2e + 4 unit (sen maths, tax rounding, status rules, overpayment, reversal, void rules, audit, 8 parallel payments -> exactly 6 succeed, DB triggers/constraints); browser: invoice from session (3 x RM1,250.50 + 8% = RM4,051.62), overpayment blocked, partial payment -> Part paid. ADR-006. No invoice PDF and no UI to edit a draft yet |
@@ -54,7 +54,7 @@ Last updated: 2026-12-17.
 - Trainer overlap: per-trainer `pg_advisory_xact_lock` + overlap query inside the transaction (an exclusion constraint cannot span two tables without duplicating times). Back-to-back sessions do not conflict. Leave days use Malaysia dates (UTC+8).
 - Roles: SUPER_ADMIN (all), ADMIN (all except `system:manage`), OPERATIONS, MANAGER, FINANCE, TRAINER. Seed syncs role permissions exactly.
 - Next 16: `/api/v1` proxied by rewrites; `cacheComponents` disabled (everything is per-user). TanStack Table pinned to v8 (v9 has a different API).
-- Approval workflow: see docs/decisions/ADR-005-approval-workflow.md. Approved requests are not yet auto-converted to sessions.
+- Approval workflow: see docs/decisions/ADR-005-approval-workflow.md. An approved request is turned into a session by a person ("Create session"), once: the request row is locked, the session is created in the same transaction as the link, and a failure leaves nothing behind. Not automatic on purpose: dates, venue and trainers are human decisions.
 - Finance rules: see docs/decisions/ADR-006-finance.md. Certificates keep a snapshot of names/course; verification is public and shows no company.
 - Hosted telemetry in the NestJS scaffold removed (no third-party data egress).
 
@@ -66,6 +66,7 @@ Last updated: 2026-12-17.
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 api unit + 19 worker integration + 195 e2e = 278 passed, 0 failed (after the BullMQ worker and outbox).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker integration + 202 e2e = 290 passed, 0 failed (after rate limits and security headers).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker + 54 web + 202 e2e = 344 passed, 0 failed (after web component tests).
+- 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker + 59 web + 209 e2e = 356 passed, 0 failed (after scheduling approved requests). Browser: approved demo request -> server refused a missing venue next to the field -> session SES created, linked from the request, history entry, button gone.
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations

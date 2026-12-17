@@ -11,7 +11,7 @@ describe("api client", () => {
   });
 
   it("sends query parameters but drops empty ones", async () => {
-    const f = vi.fn(async (_url: string) => new Response(JSON.stringify({ success: true, data: null })));
+    const f = vi.fn<(url: string) => Promise<Response>>(async () => new Response(JSON.stringify({ success: true, data: null })));
     vi.stubGlobal("fetch", f);
     await api("/x", { query: { page: 2, search: "", status: undefined, flag: false } });
     expect(f.mock.calls[0][0]).toBe("/api/v1/x?page=2&flag=false");

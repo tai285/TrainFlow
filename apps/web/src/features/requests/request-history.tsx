@@ -14,6 +14,7 @@ const LABELS: Record<string, string> = {
   APPROVE: "Step approved",
   REJECT: "Request rejected",
   CANCEL: "Request cancelled",
+  SCHEDULE: "Session created",
 };
 
 function lines(e: AuditEntry): string[] {
@@ -21,6 +22,7 @@ function lines(e: AuditEntry): string[] {
   if (e.action === "APPROVE" || e.action === "REJECT") {
     return [String(a.step ?? ""), ...(a.comment ? [`"${String(a.comment)}"`] : [])].filter(Boolean);
   }
+  if (e.action === "SCHEDULE" && a.session) return [`Session ${String(a.session)}`];
   if (e.action === "CANCEL" && a.reason) return [`Reason: ${String(a.reason)}`];
   if (e.action === "SUBMIT" && Array.isArray(a.steps)) return [`Chain: ${(a.steps as string[]).join(" → ")}`];
   return [];

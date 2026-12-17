@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { paginationSchema } from '../common/pagination.js';
+import { createSessionSchema } from '../sessions/sessions.schemas.js';
 
 const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 const optionalText = (max: number) =>
@@ -79,3 +80,9 @@ export const approvalConfigSchema = z.object({
     .max(5, 'At most 5 steps'),
 });
 export type ApprovalConfigDto = z.infer<typeof approvalConfigSchema>;
+
+// What a person adds when scheduling an approved request: the course, company, delivery mode and headcount come from the request.
+export const createSessionFromRequestSchema = createSessionSchema.pick({
+  startsAt: true, endsAt: true, venue: true, onlineUrl: true, capacity: true, trainerIds: true,
+});
+export type CreateSessionFromRequestDto = z.infer<typeof createSessionFromRequestSchema>;

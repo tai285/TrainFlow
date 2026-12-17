@@ -7,12 +7,14 @@ import {
   approvalConfigSchema,
   cancelRequestSchema,
   createRequestSchema,
+  createSessionFromRequestSchema,
   decisionSchema,
   listRequestsSchema,
   updateRequestSchema,
   type ApprovalConfigDto,
   type CancelRequestDto,
   type CreateRequestDto,
+  type CreateSessionFromRequestDto,
   type DecisionDto,
   type ListRequestsQuery,
   type UpdateRequestDto,
@@ -48,6 +50,17 @@ export class RequestsController {
   @RequirePermissions('request:read')
   get(@Param('id', id()) requestId: string, @CurrentUser() user: AuthUser) {
     return this.requests.get(requestId, user);
+  }
+
+  // Needs both permissions: it creates a session on behalf of the request.
+  @Post('training-requests/:id/create-session')
+  @RequirePermissions('request:write', 'session:write')
+  createSession(
+    @Param('id', id()) requestId: string,
+    @Body(new ZodValidationPipe(createSessionFromRequestSchema)) body: CreateSessionFromRequestDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.requests.createSession(requestId, body, user);
   }
 
   @Get('training-requests/:id/history')

@@ -5,11 +5,13 @@ import { pageMeta } from '../common/pagination.js';
 import { nextReference } from '../common/reference.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 import type { Prisma } from '../generated/client.js';
 import type {
   ApprovalConfigDto,
   CancelRequestDto,
   CreateRequestDto,
+  CreateSessionFromRequestDto,
   DecisionDto,
   ListRequestsQuery,
   UpdateRequestDto,
@@ -69,6 +71,7 @@ export class RequestsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly sessions: SessionsService,
   ) {}
 
   // Tells the people who may decide `step` that a request is waiting. The creator and anyone who already
@@ -89,6 +92,7 @@ export class RequestsService {
   private readonly listInclude = {
     company: { select: { id: true, name: true } },
     course: { select: { id: true, name: true, code: true } },
+    session: { select: { id: true, reference: true, status: true } },
     createdBy: { select: { id: true, fullName: true } },
     steps: { orderBy: { stepOrder: 'asc' as const } },
   };
@@ -140,6 +144,7 @@ export class RequestsService {
       include: {
         company: { select: { id: true, name: true, reference: true } },
         course: { select: { id: true, name: true, code: true, feeSen: true } },
+        session: { select: { id: true, reference: true, status: true } },
         createdBy: { select: { id: true, fullName: true } },
         steps: { orderBy: { stepOrder: 'asc' }, include: { decidedBy: { select: { id: true, fullName: true } } } },
       },
@@ -335,6 +340,42 @@ export class RequestsService {
       }
     });
     return this.get(id, user);
+  }
+
+  // Turns an approved request into a real session, once. Atomic: the request row is locked, so two people clicking
+  // at the same moment create one session, and a failure while creating it (clash, bad date) leaves nothing behind.
+  async createSession(id: string, dto: CreateSessionFromRequestDto, user: AuthUser) {
+    const sessionId = await this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, id);
+      const r = await tx.trainingRequest.findUniqueOrThrow({ where: { id } });
+      if (r.status !== 'APPROVED') throw conflict('REQUEST_NOT_APPROVED', 'Only an approved request can be scheduled');
+      if (r.sessionId) throw conflict('SESSION_ALREADY_CREATED', 'A session was already created for this request');
+      if (!r.courseId) {
+        throw conflict('NO_CATALOGUE_COURSE', 'This request has no catalogue course. Create the session manually from Training Sessions.');
+      }
+      const session = await this.sessions.createInTx(
+        tx,
+        {
+          courseId: r.courseId,
+          companyId: r.companyId, // an in-house session for the client who asked
+          deliveryMode: r.deliveryMode,
+          startsAt: dto.startsAt,
+          endsAt: dto.endsAt,
+          venue: dto.venue !== undefined ? dto.venue : r.venue,
+          onlineUrl: dto.onlineUrl,
+          capacity: dto.capacity ?? r.participantCount,
+          trainerIds: dto.trainerIds,
+        },
+        user,
+      );
+      await tx.trainingRequest.update({ where: { id }, data: { sessionId: session.id } });
+      await this.audit.record(tx, {
+        userId: user.id, action: 'SCHEDULE', entity: 'TrainingRequest', entityId: id,
+        before: { sessionId: null }, after: { sessionId: session.id, session: session.reference },
+      });
+      return session.id;
+    });
+    return { sessionId };
   }
 
   async cancel(id: string, dto: CancelRequestDto, user: AuthUser) {
