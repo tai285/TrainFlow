@@ -9,6 +9,9 @@ import { CoursesModule } from './courses/courses.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { EnrolmentsModule } from './enrolments/enrolments.module.js';
 import { RequestsModule } from './requests/requests.module.js';
+import { AttendanceModule } from './attendance/attendance.module.js';
+import { CertificatesModule } from './certificates/certificates.module.js';
+import { FinanceModule } from './finance/finance.module.js';
 import { HealthController } from './health/health.controller.js';
 import { ParticipantsModule } from './participants/participants.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
@@ -26,6 +29,9 @@ import { TrainersModule } from './trainers/trainers.module.js';
     SessionsModule,
     EnrolmentsModule,
     RequestsModule,
+    AttendanceModule,
+    CertificatesModule,
+    FinanceModule,
   ],
   controllers: [HealthController],
   providers: [

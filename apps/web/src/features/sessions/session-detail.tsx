@@ -15,6 +15,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { Paged, SessionDetail as Data, SessionStatus, Trainer } from "@/lib/types";
 import { useCan } from "@/lib/user-context";
+import { AttendancePanel } from "../attendance/attendance-panel";
 import { CancelEnrolmentDialog } from "../enrolments/cancel-enrolment-dialog";
 import { EnrolDialog } from "../enrolments/enrol-dialog";
 import { usePromoteEnrolment } from "../enrolments/use-promote";
@@ -33,6 +34,7 @@ export function SessionDetail({ id }: { id: string }) {
   const qc = useQueryClient();
   const canWrite = useCan("session:write");
   const canEnrol = useCan("enrolment:write");
+  const canSeeAttendance = useCan("attendance:read");
   const [editOpen, setEditOpen] = useState(false);
   const [enrolOpen, setEnrolOpen] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<SessionStatus | null>(null);
@@ -187,6 +189,8 @@ export function SessionDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+
+      {canSeeAttendance && (s.status === "IN_PROGRESS" || s.status === "COMPLETED") && <AttendancePanel sessionId={s.id} completed={s.status === "COMPLETED"} />}
 
       <SessionFormDialog open={editOpen} onOpenChange={setEditOpen} session={s} />
       <EnrolDialog open={enrolOpen} onOpenChange={setEnrolOpen} sessionId={s.id} companyId={s.companyId} seatsLeft={s.seatsLeft} alreadyEnrolled={enrolledIds} />

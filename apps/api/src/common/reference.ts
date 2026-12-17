@@ -10,6 +10,9 @@ const SEQUENCES = {
   SES: 'session_ref_seq',
   ENR: 'enrolment_ref_seq',
   REQ: 'request_ref_seq',
+  CER: 'certificate_ref_seq',
+  INV: 'invoice_ref_seq',
+  PAY: 'payment_ref_seq',
 } as const;
 export type ReferencePrefix = keyof typeof SEQUENCES;
 

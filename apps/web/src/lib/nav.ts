@@ -2,7 +2,7 @@
 // the API enforces the same permissions, so hiding a link is never the security.
 export type NavIcon =
   | "dashboard" | "companies" | "participants" | "courses" | "trainers" | "sessions"
-  | "enrolments" | "requests" | "approvals" | "attendance" | "finance" | "reports" | "settings";
+  | "enrolments" | "requests" | "approvals" | "attendance" | "certificates" | "finance" | "reports" | "settings";
 
 export interface NavItem {
   label: string;
@@ -22,8 +22,9 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Enrolments", href: "/enrolments", icon: "enrolments", permission: "enrolment:read", ready: true },
   { label: "Requests", href: "/requests", icon: "requests", permission: "request:read", ready: true },
   { label: "Approvals", href: "/approvals", icon: "approvals", permission: "approval:read", ready: true },
-  { label: "Attendance", href: "/attendance", icon: "attendance", permission: "attendance:read", ready: false },
-  { label: "Finance", href: "/finance", icon: "finance", permission: "invoice:read", ready: false },
+  { label: "Attendance", href: "/attendance", icon: "attendance", permission: "attendance:read", ready: true },
+  { label: "Certificates", href: "/certificates", icon: "certificates", permission: "certificate:read", ready: true },
+  { label: "Finance", href: "/finance", icon: "finance", permission: "invoice:read", ready: true },
   { label: "Reports", href: "/reports", icon: "reports", permission: "report:operations", ready: false },
   { label: "Settings", href: "/settings", icon: "settings", permission: "user:manage", ready: false },
 ];

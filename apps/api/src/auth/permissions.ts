@@ -34,6 +34,8 @@ export const PERMISSIONS = [
   'approval:configure',
   'attendance:read',
   'attendance:write',
+  'certificate:read',
+  'certificate:write',
   'invoice:read',
   'invoice:write',
   'payment:write',
@@ -70,6 +72,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
     'approval:decide',
     'attendance:read',
     'attendance:write',
+    'certificate:read',
+    'certificate:write',
   ],
   MANAGER: [
     'dashboard:read',
@@ -82,6 +86,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
     'request:read',
     'approval:read',
     'approval:decide',
+    'certificate:read',
     'report:operations',
   ],
   FINANCE: [

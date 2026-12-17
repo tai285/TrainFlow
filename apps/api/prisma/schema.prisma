@@ -58,13 +58,17 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  role     Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  sessions         Session[]
-  createdCompanies Company[]
-  trainerProfile   Trainer?
-  auditLogs        AuditLog[]
-  requestsCreated  TrainingRequest[] @relation("RequestCreator")
-  approvalsDecided ApprovalStep[]
+  role               Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sessions           Session[]
+  createdCompanies   Company[]
+  trainerProfile     Trainer?
+  auditLogs          AuditLog[]
+  requestsCreated    TrainingRequest[] @relation("RequestCreator")
+  approvalsDecided   ApprovalStep[]
+  attendanceMarked   Attendance[]
+  certificatesIssued Certificate[]
+  invoicesCreated    Invoice[]
+  paymentsRecorded   Payment[]
 
   @@index([roleId])
   @@map("users")
@@ -108,11 +112,12 @@ model Company {
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdById    String?       @map("created_by_id") @db.Uuid
 
-  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  contacts  CompanyContact[]
+  createdBy    User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  contacts     CompanyContact[]
   participants Participant[]
   sessions     TrainingSession[]
   requests     TrainingRequest[]
+  invoices     Invoice[]
 
   @@index([status])
   @@index([name])
@@ -192,7 +197,7 @@ model Course {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category CourseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category CourseCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   sessions TrainingSession[]
   requests TrainingRequest[]
 
@@ -222,7 +227,7 @@ model Trainer {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
   assignments    TrainerAssignment[]
   unavailability TrainerUnavailability[]
 
@@ -302,10 +307,13 @@ model TrainingSession {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  course      Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  company     Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  assignments TrainerAssignment[]
-  enrolments  Enrolment[]
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  company      Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  assignments  TrainerAssignment[]
+  enrolments   Enrolment[]
+  attendance   Attendance[]
+  certificates Certificate[]
+  invoices     Invoice[]
 
   @@index([courseId])
   @@index([startsAt])
@@ -352,6 +360,8 @@ model Enrolment {
 
   session     TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   participant Participant     @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  attendance  Attendance?
+  certificate Certificate?
 
   @@index([sessionId, status])
   @@index([participantId])
@@ -418,10 +428,10 @@ model TrainingRequest {
 // The configurable approval chain. Editing it never changes requests already in flight,
 // because submitting a request copies the active steps into approval_steps.
 model ApprovalStepTemplate {
-  id        String  @id @default(uuid()) @db.Uuid
-  stepOrder Int     @unique @map("step_order")
+  id        String @id @default(uuid()) @db.Uuid
+  stepOrder Int    @unique @map("step_order")
   name      String
-  roleName  String  @map("role_name") // who may decide: this role (admins may always decide)
+  roleName  String @map("role_name") // who may decide: this role (admins may always decide)
 
   @@map("approval_step_templates")
 }
@@ -443,4 +453,163 @@ model ApprovalStep {
   @@unique([requestId, stepOrder])
   @@index([status])
   @@map("approval_steps")
+}
+
+// ---------- Attendance ----------
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  EXCUSED
+}
+
+// One row per enrolment. Corrections update the row; the audit log keeps the history.
+model Attendance {
+  id          String           @id @default(uuid()) @db.Uuid
+  sessionId   String           @map("session_id") @db.Uuid
+  enrolmentId String           @unique @map("enrolment_id") @db.Uuid
+  status      AttendanceStatus
+  note        String?
+  markedById  String           @map("marked_by_id") @db.Uuid
+  markedAt    DateTime         @default(now()) @map("marked_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  enrolment Enrolment       @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  markedBy  User            @relation(fields: [markedById], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("attendance")
+}
+
+// ---------- Certificates ----------
+
+enum CertificateStatus {
+  ISSUED
+  REVOKED
+}
+
+// Names and titles are copied at issue time: a certificate must keep saying what it said
+// even if the participant or course is edited later. Revoking keeps the row.
+model Certificate {
+  id               String            @id @default(uuid()) @db.Uuid
+  reference        String            @unique // CER-000001
+  verificationCode String            @unique @map("verification_code")
+  enrolmentId      String            @unique @map("enrolment_id") @db.Uuid
+  sessionId        String            @map("session_id") @db.Uuid
+  participantName  String            @map("participant_name")
+  companyName      String            @map("company_name")
+  courseName       String            @map("course_name")
+  courseCode       String            @map("course_code")
+  sessionStart     DateTime          @map("session_start") @db.Timestamptz(6)
+  sessionEnd       DateTime          @map("session_end") @db.Timestamptz(6)
+  status           CertificateStatus @default(ISSUED)
+  issuedById       String            @map("issued_by_id") @db.Uuid
+  issuedAt         DateTime          @default(now()) @map("issued_at") @db.Timestamptz(6)
+  revokedAt        DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedById      String?           @map("revoked_by_id") @db.Uuid
+  revokeReason     String?           @map("revoke_reason")
+
+  enrolment Enrolment       @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  issuedBy  User            @relation(fields: [issuedById], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("certificates")
+}
+
+// ---------- Finance ----------
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CHEQUE
+  CASH
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  RECORDED
+  REVERSED
+}
+
+// Money is integer sen. totalSen = subtotalSen + taxSen, both fixed when the invoice is issued.
+// paidSen is kept in step with the payments inside the same transaction (row lock on the invoice).
+model Invoice {
+  id          String        @id @default(uuid()) @db.Uuid
+  reference   String        @unique // INV-000001
+  companyId   String        @map("company_id") @db.Uuid
+  sessionId   String?       @map("session_id") @db.Uuid
+  status      InvoiceStatus @default(DRAFT)
+  taxRateBp   Int           @default(0) @map("tax_rate_bp") // basis points: 800 = 8%
+  subtotalSen Int           @default(0) @map("subtotal_sen")
+  taxSen      Int           @default(0) @map("tax_sen")
+  totalSen    Int           @default(0) @map("total_sen")
+  paidSen     Int           @default(0) @map("paid_sen")
+  dueDate     DateTime?     @map("due_date") @db.Date
+  notes       String?
+  issuedAt    DateTime?     @map("issued_at") @db.Timestamptz(6)
+  voidedAt    DateTime?     @map("voided_at") @db.Timestamptz(6)
+  voidReason  String?       @map("void_reason")
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  session   TrainingSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  createdBy User             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  lines     InvoiceLine[]
+  payments  Payment[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([sessionId])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id           String @id @default(uuid()) @db.Uuid
+  invoiceId    String @map("invoice_id") @db.Uuid
+  position     Int
+  description  String
+  quantity     Int
+  unitPriceSen Int    @map("unit_price_sen")
+  amountSen    Int    @map("amount_sen") // quantity x unitPriceSen, stored so it never drifts
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, position])
+  @@map("invoice_lines")
+}
+
+// Payments are never edited or deleted. A mistake is reversed, and the reversal is itself on record.
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  reference     String        @unique // PAY-000001
+  invoiceId     String        @map("invoice_id") @db.Uuid
+  amountSen     Int           @map("amount_sen")
+  method        PaymentMethod
+  paidOn        DateTime      @map("paid_on") @db.Date
+  note          String?
+  status        PaymentStatus @default(RECORDED)
+  recordedById  String        @map("recorded_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  reversedAt    DateTime?     @map("reversed_at") @db.Timestamptz(6)
+  reversedById  String?       @map("reversed_by_id") @db.Uuid
+  reverseReason String?       @map("reverse_reason")
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recordedBy User    @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("payments")
 }

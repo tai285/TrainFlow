@@ -271,7 +271,10 @@ describe('Training requests and approvals (e2e, real database)', () => {
     it('concurrency: approve racing reject on the same step leaves exactly one decision', async () => {
       const r = await mkSubmitted();
       const [a, b] = await Promise.all([decide(admin, r.id, 'APPROVED'), decide(admin, r.id, 'REJECTED', 'no')]);
-      expect([a.status, b.status].sort()).toEqual([200, 403]);
+      // Whichever wins, the loser is refused: 409 if the request already ended, 403 if it moved to a step this person may not decide.
+      const statuses = [a.status, b.status].sort();
+      expect(statuses[0]).toBe(200);
+      expect([403, 409]).toContain(statuses[1]);
       const rows = await prisma.approvalStep.findMany({ where: { requestId: r.id, decidedById: { not: null } } });
       expect(rows).toHaveLength(1);
     });

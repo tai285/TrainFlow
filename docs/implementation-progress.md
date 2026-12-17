@@ -29,9 +29,9 @@ Last updated: 2026-12-17.
 | Enrolments UI | Verified | Browser: enrol dialog with waitlist warning, cancel with reason, promote, enrolments list |
 | Training requests API + UI (create, edit draft, submit, cancel, history) | Verified | 27 e2e in WSL; browser: validation, create (fee 10 x RM1250.50 = RM12,505.00), submit, history timeline |
 | Approval workflow (configurable chain, no self-approval, four-eyes, transaction-safe) | Verified | e2e incl. 6 parallel approvals by one person -> exactly 1 succeeds, approve vs reject race -> 1 decision; browser: ops blocked as creator, admin approves step 1 then blocked from step 2, manager completes -> APPROVED. ADR-005 |
-| Attendance | Not started | |
-| Certificates (PDF, verify page) | Not started | |
-| Finance: invoices, payments, PDF | Not started | |
+| Attendance API + UI | Verified | 8 e2e (rules, trainer scoping, corrections audited, concurrent marks -> 1 row); browser: mark roster, mark remaining present, save |
+| Certificates (issue, PDF, revoke, public verify page) | Verified | 6 e2e (only attendees, idempotent under 4 parallel issues, snapshot survives rename, valid PDF, revoke, DB constraint); browser: issue 2 of 3 (absent person skipped), public verify page, list |
+| Finance: invoices and payments | Verified | 22 e2e + 4 unit (sen maths, tax rounding, status rules, overpayment, reversal, void rules, audit, 8 parallel payments -> exactly 6 succeed, DB triggers/constraints); browser: invoice from session (3 x RM1,250.50 + 8% = RM4,051.62), overpayment blocked, partial payment -> Part paid. ADR-006. No invoice PDF and no UI to edit a draft yet |
 | Reports + CSV export | Not started | |
 | Notifications (in-app, BullMQ) | Not started | |
 | Redis/BullMQ worker, transactional outbox | Not started | Redis container runs; no worker yet |
@@ -47,23 +47,28 @@ Last updated: 2026-12-17.
 | Env var validation | Not started | |
 
 ## Decisions
-- Modular monolith + worker (docs/architecture/solution-proposals.md); ADR-001..004.
+- Modular monolith + worker (docs/architecture/solution-proposals.md); ADR-001..006.
 - Seat model: CONFIRMED + COMPLETED hold seats; "full" is computed, not stored. Waitlist promotion is manual and re-checks capacity.
 - Trainer overlap: per-trainer `pg_advisory_xact_lock` + overlap query inside the transaction (an exclusion constraint cannot span two tables without duplicating times). Back-to-back sessions do not conflict. Leave days use Malaysia dates (UTC+8).
 - Roles: SUPER_ADMIN (all), ADMIN (all except `system:manage`), OPERATIONS, MANAGER, FINANCE, TRAINER. Seed syncs role permissions exactly.
 - Next 16: `/api/v1` proxied by rewrites; `cacheComponents` disabled (everything is per-user). TanStack Table pinned to v8 (v9 has a different API).
 - Approval workflow: see docs/decisions/ADR-005-approval-workflow.md. Approved requests are not yet auto-converted to sessions.
+- Finance rules: see docs/decisions/ADR-006-finance.md. Certificates keep a snapshot of names/course; verification is public and shows no company.
 - Hosted telemetry in the NestJS scaffold removed (no third-party data egress).
 
 ## Test results log
 - 2026-12-17 (WSL Ubuntu, real Postgres): API 33 unit + 119 e2e = 152 passed, 0 failed (after adding requests/approvals).
+- 2026-12-17 (WSL Ubuntu, real Postgres): API 37 unit + 155 e2e = 192 passed, 0 failed, two consecutive full runs (after attendance, certificates, finance).
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations
 - e2e tests share the development database. Their records carry a unique tag and are deleted afterwards, but append-only audit rows remain by design, and sequences leave reference gaps (ADR-004).
 - Dev servers run on Windows outside Docker; app containers are not built yet.
 - No automated UI tests yet.
-- Nothing has been committed since the Companies API; the working tree holds all work since.
+- Attendance, certificates and finance are not committed yet (waiting for the owner's go-ahead).
+- A new permission or role change needs `tsx prisma/seed.ts` to be re-run: role permissions live in the database. Without it the API answers 403 for the new routes.
+- The public verify endpoint has no rate limit yet.
+- The web `next build` was not re-run after attendance/certificates/finance (lint and typecheck are clean).
 
 ## Blockers
 - None.

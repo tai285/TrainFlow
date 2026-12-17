@@ -191,3 +191,68 @@ export interface ApprovalConfigStep {
   name: string;
   roleName: string;
 }
+
+export type AttendanceStatus = "PRESENT" | "LATE" | "ABSENT" | "EXCUSED";
+
+export interface AttendanceRosterItem {
+  id: string;
+  reference: string;
+  status: EnrolmentStatus;
+  participant: { id: string; reference: string; fullName: string; company: { name: string } };
+  attendance: { status: AttendanceStatus; note: string | null; markedAt: string; markedBy: { fullName: string } } | null;
+}
+
+export interface AttendanceRoster {
+  sessionStatus: SessionStatus;
+  canMark: boolean;
+  summary: { total: number; marked: number; unmarked: number };
+  items: AttendanceRosterItem[];
+}
+
+export interface CertificateRow {
+  id: string;
+  reference: string;
+  verificationCode: string;
+  sessionId: string;
+  participantName: string;
+  companyName: string;
+  courseName: string;
+  courseCode: string;
+  sessionStart: string;
+  sessionEnd: string;
+  status: "ISSUED" | "REVOKED";
+  issuedAt: string;
+  revokedAt: string | null;
+  revokeReason: string | null;
+}
+
+export interface CertificateVerification {
+  valid: boolean;
+  status: "ISSUED" | "REVOKED";
+  reference: string;
+  participantName: string;
+  courseName: string;
+  sessionStart: string;
+  sessionEnd: string;
+  issuedAt: string;
+  revokedAt: string | null;
+}
+
+export type InvoiceStatus = "DRAFT" | "ISSUED" | "PARTIALLY_PAID" | "PAID" | "VOID";
+export type PaymentMethod = "BANK_TRANSFER" | "CHEQUE" | "CASH" | "CARD" | "OTHER";
+
+export interface InvoiceLineRow { id: string; position: number; description: string; quantity: number; unitPriceSen: number; amountSen: number }
+export interface PaymentRow {
+  id: string; reference: string; amountSen: number; method: PaymentMethod; paidOn: string; note: string | null;
+  status: "RECORDED" | "REVERSED"; reverseReason: string | null; createdAt: string; recordedBy: { fullName: string };
+}
+export interface InvoiceRow {
+  id: string; reference: string; status: InvoiceStatus; taxRateBp: number;
+  subtotalSen: number; taxSen: number; totalSen: number; paidSen: number; balanceSen: number;
+  dueDate: string | null; issuedAt: string | null; voidReason: string | null; notes: string | null;
+  isOverdue: boolean; createdAt: string;
+  company: { id: string; name: string; reference?: string };
+  session?: { id: string; reference: string } | null;
+  lines?: InvoiceLineRow[];
+  payments?: PaymentRow[];
+}
