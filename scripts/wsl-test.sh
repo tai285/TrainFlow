@@ -16,5 +16,5 @@ rsync -a --delete \
 cd "$DEST"
 pnpm install --reporter=append-only
 pnpm --filter api exec prisma generate
-pnpm --filter api test
-pnpm --filter api test:e2e
+# One script for everything: lint, typecheck, build, unit and e2e tests (same as `pnpm verify`).
+pnpm verify
