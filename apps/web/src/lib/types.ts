@@ -97,3 +97,51 @@ export interface Trainer {
   dailyRateSen: number;
   status: "ACTIVE" | "INACTIVE";
 }
+
+export type SessionStatus = "DRAFT" | "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+export type EnrolmentStatus = "CONFIRMED" | "WAITLISTED" | "CANCELLED" | "COMPLETED";
+
+export interface SessionRow {
+  id: string;
+  reference: string;
+  courseId: string;
+  companyId: string | null;
+  startsAt: string;
+  endsAt: string;
+  deliveryMode: "IN_PERSON" | "ONLINE";
+  venue: string | null;
+  onlineUrl: string | null;
+  capacity: number;
+  status: SessionStatus;
+  course: { id: string; name: string; code: string };
+  company: { id: string; name: string } | null;
+  trainers: { id: string; fullName: string }[];
+  seatsTaken: number;
+  waitlisted: number;
+  seatsLeft: number;
+  isFull: boolean;
+}
+
+export interface SessionEnrolment {
+  id: string;
+  reference: string;
+  status: EnrolmentStatus;
+  createdAt: string;
+  participant: { id: string; reference: string; fullName: string; company: { id: string; name: string } };
+}
+
+export interface SessionDetail extends Omit<SessionRow, "trainers" | "waitlisted" | "course"> {
+  course: Course;
+  assignments: { id: string; feeSen: number; trainer: { id: string; reference: string; fullName: string } }[];
+  enrolments: SessionEnrolment[];
+}
+
+export interface EnrolmentRow {
+  id: string;
+  reference: string;
+  status: EnrolmentStatus;
+  createdAt: string;
+  cancelReason: string | null;
+  participant: { id: string; reference: string; fullName: string; company: { id: string; name: string } };
+  session: { id: string; reference: string; startsAt: string; course: { name: string } };
+}

@@ -24,9 +24,9 @@ Last updated: 2026-12-17.
 | Trainers API (profile, leave, availability search, conflicts, workload) | Tested | e2e incl. concurrent assignment: exactly 1 wins |
 | Trainers UI | Implemented | List, search, filter, create/edit, activate/deactivate; page loads in browser, form not yet exercised |
 | Training sessions API (state machine, capacity, trainer assignment, cascade cancel, trainer-scoped view) | Tested | e2e |
-| Sessions UI | Not started | |
+| Sessions UI | Verified | Browser: create via API, open for enrolment, enrol 3 into 2 seats (2 confirmed, 1 waitlisted), promote refused while full ("No seat is free yet"), cancel needs a reason, cancel then promote. Trainer assign/remove UI not exercised in browser |
 | Enrolments API (duplicate, capacity, waitlist, cancel, promote) | Tested | e2e incl. 10 parallel requests into 3 seats -> exactly 3 succeed |
-| Enrolments UI | Not started | |
+| Enrolments UI | Verified | Browser: enrol dialog with waitlist warning, cancel with reason, promote, enrolments list |
 | Training requests + history | Not started | |
 | Approval workflow | Not started | |
 | Attendance | Not started | |
