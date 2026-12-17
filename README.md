@@ -19,7 +19,8 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 - Phase 8: BullMQ worker with transactional outbox and email delivery (dev log transport), CI workflow (done)
 - Phase 9: sign-in lockout, public-check rate limit, security headers (done)
 - Phase 10: realistic demo dataset (`seed:demo`) (done)
-- Not built yet: real SMTP, Swagger
+- Phase 11: approved requests become sessions, generated OpenAPI reference, web component tests (done)
+- Not built yet: real SMTP
 
 ## Repository layout
 ```
@@ -66,6 +67,7 @@ wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 `pnpm verify` runs lint, typecheck, build, unit tests and e2e tests in one go.
 
 ## API conventions
+- Reference: in the app under the account menu (API reference), as JSON at `/api/v1/openapi.json`, and committed at [docs/api/openapi.json](docs/api/openapi.json). It is generated from the code; refresh with `pnpm --filter api build && pnpm --filter api openapi:export` (a test fails if it is stale).
 - Prefix `/api/v1`. Success: `{ "success": true, "data": ... }`. Error: `{ "success": false, "error": { "code", "message", "details?" } }`.
 - Every route requires login unless marked `@Public()`. Permissions are enforced by `@RequirePermissions(...)` on the backend.
 

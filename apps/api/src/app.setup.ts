@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
+import { appRoot } from './openapi/openapi.tokens.js';
 import type { NextFunction, Request, Response } from 'express';
 
 // Shared by main.ts and the e2e tests so both run the exact same configuration.
@@ -20,4 +21,5 @@ export function configureApp(app: INestApplication) {
     next();
   });
   app.use(cookieParser());
+  appRoot.app = app; // lets the OpenAPI route read this app's routes
 }

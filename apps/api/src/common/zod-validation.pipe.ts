@@ -8,7 +8,7 @@ import type { ZodType } from 'zod';
 // Validates request input against a Zod schema and returns the parsed (typed) value.
 @Injectable()
 export class ZodValidationPipe implements PipeTransform {
-  constructor(private readonly schema: ZodType) {}
+  constructor(readonly schema: ZodType) {} // public so the OpenAPI generator can read it
 
   transform(value: unknown) {
     const result = this.schema.safeParse(value);

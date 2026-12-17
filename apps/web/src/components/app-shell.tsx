@@ -2,7 +2,7 @@
 
 import {
   BarChart3, BookOpen, Building2, CalendarDays, CheckSquare, ClipboardList, GraduationCap,
-  FileText, LayoutDashboard, KeyRound, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
+  FileText, LayoutDashboard, Braces, KeyRound, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
   Award, Sparkles, type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -83,7 +83,7 @@ function Crumbs() {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
   const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s);
-  const SPECIAL: Record<string, string> = { "ai-inbox": "AI inbox", settings: "Users" };
+  const SPECIAL: Record<string, string> = { "ai-inbox": "AI inbox", settings: "Users", "api-docs": "API reference" };
   const label = (s: string) => (isId(s) ? "Details" : (SPECIAL[s] ?? s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ")));
   return (
     <Breadcrumb>
@@ -169,6 +169,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
                   <div className="truncate text-xs text-muted-foreground">{user.email}</div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => router.push("/api-docs")}><Braces className="size-4" /> API reference</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setPwOpen(true)}><KeyRound className="size-4" /> Change password</DropdownMenuItem>
                 <DropdownMenuItem onSelect={signOut}><LogOut className="size-4" /> Sign out</DropdownMenuItem>
               </DropdownMenuContent>
