@@ -13,5 +13,6 @@ COPY apps/worker apps/worker
 
 WORKDIR /repo/apps/worker
 ENV NODE_ENV=production
-# Runs the TypeScript directly with tsx; the worker has no build step.
-CMD ["pnpm", "exec", "tsx", "src/main.ts"]
+# Runs the TypeScript directly with tsx (no build step), as the unprivileged "node" user.
+USER node
+CMD ["node_modules/.bin/tsx", "src/main.ts"]

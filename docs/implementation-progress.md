@@ -40,7 +40,9 @@ Last updated: 2026-12-17.
 | Audit log (append-only) | Tested | DB trigger rejects UPDATE/DELETE/TRUNCATE; e2e proves it |
 | OpenAPI / API reference | Verified | Generated from the running code (routes, Zod validation schemas, @Public and @RequirePermissions), so it cannot drift: 98 operations, permissions per route, request bodies, query and path parameters, shared error responses. `GET /api/v1/openapi.json` (signed-in only), committed copy `docs/api/openapi.json` with a test that fails if it is stale, in-app page at /api-docs. 10 e2e + 5 web tests, including a guard that exactly 3 routes (health, login, certificate check) are public. Not Swagger UI: a deliberate choice, since Zod schemas do not fit the `@nestjs/swagger` decorators |
 | Docker Compose + images | Verified | `--profile app` runs migrate, api, worker and web; all healthy (rebuilt 2026-12-18 with all current modules) |
-| Kubernetes manifests | Not started | |
+| Kubernetes manifests | Implemented | `k8s/`: namespace, config, api (2 replicas, probes, non-root, read-only root filesystem), worker, web, ingress exposing only the web app, default-deny NetworkPolicies, one-off migration Job, example Secret. 17 objects parse as valid YAML. **Never applied to a cluster** (none available) and not schema-validated; `kubectl apply --dry-run=client -k k8s/` is the first step |
+| Container hardening | Verified | api, worker and web images run as the unprivileged `node` user, with no pnpm or network needed at runtime; compose stack rebuilt and healthy, migration exited 0, login checked |
+| Documentation set | Implemented | docs index, architecture overview, security (with known gaps), operations, database design notes, generated ERD (`pnpm erd`), generated OpenAPI, 11 ADRs |
 | GitHub Actions | Implemented | `.github/workflows/ci.yml` runs Postgres + Redis services, migrate, seed, then `pnpm verify`. Written but not yet run on GitHub (no run has been triggered) |
 | `pnpm verify` script | Verified | lint + typecheck + build + unit + e2e; `scripts/wsl-test.sh` runs it in WSL |
 | Web tests (Vitest + Testing Library, jsdom) | Tested | 54 tests: money and Malaysia-time formatting, money parsing edge cases, role-based sidebar rules, API client (errors, field messages, network failure, non-JSON), status badges, change-password dialog (validation, success payload, server error placement), users table (super admin rows hidden from administrators, no self-deactivation, confirm before deactivating). Run in WSL as part of `pnpm verify` |
@@ -78,6 +80,7 @@ Last updated: 2026-12-17.
 - AI extraction uses an offline rule-based provider, so quality is limited to simple patterns; a real model needs an API key (your decision) and would be added behind the same interface and validation.
 - e2e tests share the development database. Their records carry a unique tag and are deleted afterwards, but append-only audit rows remain by design, and sequences leave reference gaps (ADR-004).
 - Dev servers run on Windows outside Docker; containers share the dev database.
+- `docs/database/erd.md` and `docs/api/openapi.json` are generated; regenerate them after schema or route changes.
 - No browser (Playwright) tests yet; the web app has component and library tests only.
 - Notifications are polled in the browser; email goes to the dev log transport, not a real mail server.
 - Temporary passwords are not forced to change on first sign-in (no flag in the schema); the UI tells the admin to ask the person to change it.

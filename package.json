@@ -12,7 +12,8 @@
     "build": "pnpm --filter api build && pnpm --filter web build",
     "test": "pnpm --filter api test && pnpm --filter worker test && pnpm --filter web test && pnpm --filter api test:e2e",
     "verify": "pnpm lint && pnpm typecheck && pnpm build && pnpm test",
-    "verify:wsl": "wsl bash scripts/wsl-test.sh"
+    "verify:wsl": "wsl bash scripts/wsl-test.sh",
+    "erd": "node scripts/generate-erd.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

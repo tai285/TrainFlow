@@ -30,7 +30,7 @@ services:
     profiles: ["app"]
     image: trainflow-api:local
     working_dir: /repo/apps/api
-    command: sh -c "pnpm exec prisma migrate deploy && pnpm exec tsx prisma/seed.ts"
+    command: sh -c "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/tsx prisma/seed.ts"
     environment:
       DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
     depends_on:

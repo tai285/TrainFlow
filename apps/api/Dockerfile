@@ -16,4 +16,6 @@ RUN pnpm --filter api exec prisma generate && pnpm --filter api build
 WORKDIR /repo/apps/api
 ENV NODE_ENV=production PORT=4000
 EXPOSE 4000
+# Runs as the unprivileged "node" user. The code is read-only to it, and nothing needs pnpm or the network at runtime.
+USER node
 CMD ["node", "dist/main.js"]

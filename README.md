@@ -21,6 +21,7 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 - Phase 10: realistic demo dataset (`seed:demo`) (done)
 - Phase 11: approved requests become sessions, generated OpenAPI reference, web component tests (done)
 - Phase 12: assistant with read-only, permission-checked tools (done; offline keyword planner, no real model)
+- Phase 13: docs set (architecture, security, operations, generated ERD), non-root images, example Kubernetes manifests (done; manifests not applied)
 - Not built yet: real SMTP
 
 ## Repository layout
@@ -73,6 +74,9 @@ wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 - Every route requires login unless marked `@Public()`. Permissions are enforced by `@RequirePermissions(...)` on the backend.
 
 ## Docs
+Start at the [documentation index](docs/README.md): architecture, security, operations, database notes, ADRs, generated ERD and API reference, example Kubernetes manifests.
+
+More:
 - [Business requirements](docs/requirements/business-requirements.md)
 - [ERD](docs/database/erd.md)
 - [Solution proposals](docs/architecture/solution-proposals.md)

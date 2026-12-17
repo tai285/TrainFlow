@@ -18,4 +18,7 @@ RUN pnpm --filter web build
 WORKDIR /repo/apps/web
 ENV NODE_ENV=production
 EXPOSE 3000
-CMD ["pnpm", "exec", "next", "start", "-p", "3000", "-H", "0.0.0.0"]
+# Next writes its runtime cache under .next/cache, so that one folder belongs to the unprivileged user.
+RUN mkdir -p .next/cache && chown -R node:node .next/cache
+USER node
+CMD ["node_modules/.bin/next", "start", "-p", "3000", "-H", "0.0.0.0"]
