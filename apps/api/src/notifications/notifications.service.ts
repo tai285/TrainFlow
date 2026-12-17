@@ -27,6 +27,13 @@ export class NotificationsService {
       INSERT INTO notifications (id, user_id, type, title, body, link)
       SELECT gen_random_uuid(), u.id, ${n.type}, ${n.title}, ${n.body ?? null}, ${n.link ?? null}
       FROM users u WHERE u.id = ANY(${ids}::uuid[]) AND u.is_active`;
+    // The email copy goes through the transactional outbox: it exists if and only if this transaction commits,
+    // and the worker (not this request) talks to the mail system, so a slow or broken mail server never blocks an approval.
+    await tx.$executeRaw`
+      INSERT INTO outbox_events (id, type, payload)
+      SELECT gen_random_uuid(), 'email.send',
+        jsonb_build_object('to', u.email, 'subject', ${n.title}::text, 'body', ${n.body ?? ''}::text, 'link', ${n.link ?? null}::text)
+      FROM users u WHERE u.id = ANY(${ids}::uuid[]) AND u.is_active`;
   }
 
   /** Active users holding any of the given roles, minus the people who should not be told. */

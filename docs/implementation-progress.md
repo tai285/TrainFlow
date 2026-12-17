@@ -34,13 +34,13 @@ Last updated: 2026-12-17.
 | Finance: invoices and payments | Verified | 22 e2e + 4 unit (sen maths, tax rounding, status rules, overpayment, reversal, void rules, audit, 8 parallel payments -> exactly 6 succeed, DB triggers/constraints); browser: invoice from session (3 x RM1,250.50 + 8% = RM4,051.62), overpayment blocked, partial payment -> Part paid. ADR-006. No invoice PDF and no UI to edit a draft yet |
 | Reports + CSV export | Verified | Operations and finance summaries with date range, sessions and invoices CSV (formula-injection safe); 9 e2e + 4 unit (permissions, validation, totals consistent with dashboard); browser: admin |
 | Notifications (in-app) | Verified | Written in the same transaction as the approval event; approvers told when a step is waiting (creator and earlier deciders excluded), creator told of the outcome; own-only read/mark-read; e2e: 5 tests; browser: bell badge, open, mark read, jump to request. Polls every 30 s. No email or BullMQ delivery yet |
-| Redis/BullMQ worker, transactional outbox | Not started | Redis container runs; no worker yet. In-app notifications do not need it; email/SMS delivery would |
+| Redis/BullMQ worker, transactional outbox, email | Verified | Outbox row written in the same transaction as each notification; worker relays PENDING rows with `FOR UPDATE SKIP LOCKED` to BullMQ (job id = row id), retries with backoff, parks as FAILED with the reason; malformed events fail without retries; stale DISPATCHED events return to PENDING; delivery is exactly-once into an append-only `email_log` (DB trigger) via a log transport. 19 integration tests against real Postgres and Redis; live: submit request -> 2 emails with correct links; runs as a compose service. ADR-009. No real SMTP yet (needs your mail server and credentials) |
 | AI: email extraction, provider abstraction | Verified | Offline rule-based provider behind an `AiProvider` interface; output must pass a strict Zod schema (extra keys, absurd counts, bad dates refused -> FAILED, nothing created); matches only real companies/courses; a person reviews and accepts -> DRAFT request, source AI_EMAIL, never submitted or approved; 5 parallel accepts -> 1 request; 20/hour limit per person; audit without email text; DB state constraint. 16 unit + 11 e2e; browser: pasted email with an injected instruction -> proposal -> accepted draft. ADR-008. No real language model is connected (needs an API key and your decision); no chat assistant yet |
 | Audit log (append-only) | Tested | DB trigger rejects UPDATE/DELETE/TRUNCATE; e2e proves it |
 | Swagger/OpenAPI | Not started | |
-| Docker Compose + images | Verified | `--profile app` runs migrate, api and web; all healthy, login and API call checked on port 3100 |
+| Docker Compose + images | Verified | `--profile app` runs migrate, api, worker and web; all healthy (rebuilt 2026-12-18 with all current modules) |
 | Kubernetes manifests | Not started | |
-| GitHub Actions | Not started | Now permitted by project owner (see CLAUDE.md) |
+| GitHub Actions | Implemented | `.github/workflows/ci.yml` runs Postgres + Redis services, migrate, seed, then `pnpm verify`. Written but not yet run on GitHub (no run has been triggered) |
 | `pnpm verify` script | Verified | lint + typecheck + build + unit + e2e; `scripts/wsl-test.sh` runs it in WSL |
 | Playwright / RTL tests | Not started | |
 | Seed data (rich demo dataset) | In progress | 6 role users, 1 trainer profile, 5 course categories only |
@@ -61,6 +61,7 @@ Last updated: 2026-12-17.
 - 2026-12-17 (WSL Ubuntu, real Postgres): API 37 unit + 155 e2e = 192 passed, 0 failed, two consecutive full runs (after attendance, certificates, finance).
 - 2026-12-17 (WSL Ubuntu, `pnpm verify`): oxlint 0 errors, typecheck clean, api and web build OK, 48 unit + 180 e2e = 228 passed, 0 failed, four consecutive full runs (after dashboard, reports, env validation, user management, notifications).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 unit + 195 e2e = 259 passed, 0 failed (after AI email extraction and the date-validation fix).
+- 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 api unit + 19 worker integration + 195 e2e = 278 passed, 0 failed (after the BullMQ worker and outbox).
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations
@@ -69,7 +70,7 @@ Last updated: 2026-12-17.
 - e2e tests share the development database. Their records carry a unique tag and are deleted afterwards, but append-only audit rows remain by design, and sequences leave reference gaps (ADR-004).
 - Dev servers run on Windows outside Docker; containers share the dev database.
 - No automated UI tests yet.
-- Notifications are in-app only and polled; there is no email delivery or worker yet.
+- Notifications are polled in the browser; email goes to the dev log transport, not a real mail server.
 - Temporary passwords are not forced to change on first sign-in (no flag in the schema); the UI tells the admin to ask the person to change it.
 - Tests share the development database and run in parallel files, so cross-table totals are compared with a retry until two reads agree.
 - A new permission or role change needs `tsx prisma/seed.ts` to be re-run: role permissions live in the database. Without it the API answers 403 for the new routes.

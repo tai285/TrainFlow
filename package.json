@@ -8,9 +8,9 @@
   },
   "scripts": {
     "lint": "pnpm --filter api lint && pnpm --filter web lint",
-    "typecheck": "pnpm --filter api exec tsc --noEmit -p tsconfig.json && pnpm --filter web typecheck",
+    "typecheck": "pnpm --filter api exec tsc --noEmit -p tsconfig.json && pnpm --filter worker typecheck && pnpm --filter web typecheck",
     "build": "pnpm --filter api build && pnpm --filter web build",
-    "test": "pnpm --filter api test && pnpm --filter api test:e2e",
+    "test": "pnpm --filter api test && pnpm --filter worker test && pnpm --filter api test:e2e",
     "verify": "pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "verify:wsl": "wsl bash scripts/wsl-test.sh"
   },

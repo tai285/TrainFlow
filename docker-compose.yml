@@ -56,6 +56,19 @@ services:
       timeout: 5s
       retries: 20
 
+  worker:
+    profiles: ["app"]
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    image: trainflow-worker:local
+    environment:
+      DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
+      REDIS_URL: redis://redis:6379
+      PUBLIC_WEB_URL: http://localhost:3100
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
   web:
     profiles: ["app"]
     build:

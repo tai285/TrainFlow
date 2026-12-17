@@ -677,3 +677,48 @@ model AiExtraction {
   @@index([createdById, createdAt])
   @@map("ai_extractions")
 }
+
+// ---------- Transactional outbox and email log ----------
+
+enum OutboxStatus {
+  PENDING // written with the business change, not yet handed to the queue
+  DISPATCHED // handed to BullMQ
+  PROCESSED // the job finished
+  FAILED // gave up after all retries
+}
+
+// Written in the same transaction as the change that caused it, so an event exists if and only if the change committed.
+// The worker relays PENDING rows to BullMQ; the job id is the row id, so a repeat can never run twice.
+model OutboxEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  type        String // email.send
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  lastError   String?      @map("last_error")
+  availableAt DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  emailLog EmailLog?
+
+  @@index([status, availableAt])
+  @@map("outbox_events")
+}
+
+// What was "sent". In development the log transport writes here instead of talking to a mail server.
+// The unique outbox_event_id is what makes delivery idempotent: a retried job cannot create a second email.
+model EmailLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  outboxEventId String   @unique @map("outbox_event_id") @db.Uuid
+  toAddress     String   @map("to_address")
+  subject       String
+  body          String
+  transport     String
+  sentAt        DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+
+  outboxEvent OutboxEvent @relation(fields: [outboxEventId], references: [id], onDelete: Restrict)
+
+  @@index([toAddress, sentAt])
+  @@map("email_log")
+}

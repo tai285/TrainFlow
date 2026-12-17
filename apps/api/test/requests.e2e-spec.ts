@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { createTestApp, loginAs } from './helpers.js';
+import { createTestApp, loginAs, purgeNotificationTraces } from './helpers.js';
 
 type Agent = Awaited<ReturnType<typeof loginAs>>;
 
@@ -68,7 +68,7 @@ describe('Training requests and approvals (e2e, real database)', () => {
     if (originalChain.length > 0) await admin.put('/api/v1/approval-config').send({ steps: originalChain });
     // Approvers get a notification for every request these tests submit; remove them with the requests.
     const mine = await prisma.trainingRequest.findMany({ where: { company: { name: { startsWith: TAG } } }, select: { id: true } });
-    await prisma.notification.deleteMany({ where: { link: { in: mine.map((m) => `/requests/${m.id}`) } } });
+    await purgeNotificationTraces(prisma, mine.map((m) => `/requests/${m.id}`));
     await prisma.trainingRequest.deleteMany({ where: { company: { name: { startsWith: TAG } } } }); // steps cascade
     await prisma.course.deleteMany({ where: { code: { startsWith: `E2${RUN}` } } });
     await prisma.courseCategory.deleteMany({ where: { name: { startsWith: TAG } } });
@@ -331,7 +331,7 @@ describe('Training requests and approvals (e2e, real database)', () => {
   describe('notifications', () => {
     const ids: string[] = [];
     afterAll(async () => {
-      await prisma.notification.deleteMany({ where: { link: { in: ids.map((i) => `/requests/${i}`) } } });
+      await purgeNotificationTraces(prisma, ids.map((i) => `/requests/${i}`));
     });
     const about = async (who: Agent, id: string) => {
       const res = await who.get('/api/v1/notifications').query({ pageSize: 100 });
