@@ -17,6 +17,7 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 - Phase 6: user management (roles, deactivate, reset and change password) and in-app notifications (done)
 - Phase 7: AI inbox: paste a client email, review the proposed request, accept it as a draft (done; offline rule-based provider, no real model connected)
 - Phase 8: BullMQ worker with transactional outbox and email delivery (dev log transport), CI workflow (done)
+- Phase 9: sign-in lockout, public-check rate limit, security headers (done)
 - Not built yet: real SMTP, Swagger
 
 ## Repository layout
@@ -66,4 +67,4 @@ wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 - [Business requirements](docs/requirements/business-requirements.md)
 - [ERD](docs/database/erd.md)
 - [Solution proposals](docs/architecture/solution-proposals.md)
-- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md), [users and notifications](docs/decisions/ADR-007-users-and-notifications.md), [AI extraction](docs/decisions/ADR-008-ai-email-extraction.md), [outbox and worker](docs/decisions/ADR-009-outbox-worker.md)
+- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md), [users and notifications](docs/decisions/ADR-007-users-and-notifications.md), [AI extraction](docs/decisions/ADR-008-ai-email-extraction.md), [outbox and worker](docs/decisions/ADR-009-outbox-worker.md), [rate limits and headers](docs/decisions/ADR-010-rate-limits-and-headers.md)

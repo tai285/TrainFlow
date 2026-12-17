@@ -30,6 +30,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const status = exception.getStatus();
       const body = exception.getResponse();
       const obj = typeof body === 'string' ? { message: body } : (body as Record<string, unknown>);
+      if (typeof obj.retryAfter === 'number') res.setHeader('Retry-After', String(obj.retryAfter));
       res.status(status).json({
         success: false,
         error: {

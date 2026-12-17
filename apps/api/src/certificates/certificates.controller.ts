@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser, Public, RequirePermissions } from '../common/decorators.js';
+import { RateLimiter, tooManyRequests } from '../common/rate-limit.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import {
   listCertificatesSchema,
@@ -17,7 +18,10 @@ const id = () => new ZodValidationPipe(z.uuid());
 
 @Controller()
 export class CertificatesController {
-  constructor(private readonly certificates: CertificatesService) {}
+  constructor(
+    private readonly certificates: CertificatesService,
+    private readonly limiter: RateLimiter,
+  ) {}
 
   @Post('sessions/:sessionId/certificates')
   @HttpCode(200)
@@ -61,7 +65,10 @@ export class CertificatesController {
 
   @Public()
   @Get('verify/:code')
-  verify(@Param('code', new ZodValidationPipe(verificationCodeSchema)) code: string) {
+  verify(@Param('code', new ZodValidationPipe(verificationCodeSchema)) code: string, @Req() req: Request) {
+    // Public and unauthenticated, so it is limited per address to make guessing codes impractical.
+    const wait = this.limiter.hit(`verify:${req.ip ?? 'unknown'}`, 60, 60_000);
+    if (wait > 0) throw tooManyRequests(wait);
     return this.certificates.verify(code);
   }
 }

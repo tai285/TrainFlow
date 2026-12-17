@@ -44,6 +44,7 @@ Last updated: 2026-12-17.
 | `pnpm verify` script | Verified | lint + typecheck + build + unit + e2e; `scripts/wsl-test.sh` runs it in WSL |
 | Playwright / RTL tests | Not started | |
 | Seed data (rich demo dataset) | In progress | 6 role users, 1 trainer profile, 5 course categories only |
+| Login lockout, public-verify rate limit, security headers | Verified | 5 failed sign-ins per address+account and 20 per account per 15 min -> 429 with Retry-After; unknown emails behave like wrong passwords; success clears; attacker address cannot lock the owner out elsewhere; verify 60/min per address; nosniff, frame deny, no-store, hidden framework header on the API; equivalent headers on the web app. 5 unit + 7 e2e; checked through the proxy on port 3100. ADR-010 |
 | Env var validation | Tested | Zod schema checked at API start-up, never prints values; 4 unit. Web has none yet |
 
 ## Decisions
@@ -62,6 +63,7 @@ Last updated: 2026-12-17.
 - 2026-12-17 (WSL Ubuntu, `pnpm verify`): oxlint 0 errors, typecheck clean, api and web build OK, 48 unit + 180 e2e = 228 passed, 0 failed, four consecutive full runs (after dashboard, reports, env validation, user management, notifications).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 unit + 195 e2e = 259 passed, 0 failed (after AI email extraction and the date-validation fix).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 64 api unit + 19 worker integration + 195 e2e = 278 passed, 0 failed (after the BullMQ worker and outbox).
+- 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker integration + 202 e2e = 290 passed, 0 failed (after rate limits and security headers).
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations
@@ -74,7 +76,7 @@ Last updated: 2026-12-17.
 - Temporary passwords are not forced to change on first sign-in (no flag in the schema); the UI tells the admin to ask the person to change it.
 - Tests share the development database and run in parallel files, so cross-table totals are compared with a retry until two reads agree.
 - A new permission or role change needs `tsx prisma/seed.ts` to be re-run: role permissions live in the database. Without it the API answers 403 for the new routes.
-- The public verify endpoint has no rate limit yet.
+- Rate limits are in memory per API process (see ADR-010); with several API instances the effective limit is higher. No CSP for scripts/styles yet (needs nonces).
 - Report totals are summed in the database, not paged; fine for this scale.
 
 ## Blockers
