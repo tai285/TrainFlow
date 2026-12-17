@@ -1,5 +1,8 @@
 import type { Pool } from 'pg';
 
+/** The event types this worker knows how to deliver. Anything else is left alone for whoever owns it. */
+export const KNOWN_TYPES = ['email.send'];
+
 export interface OutboxRow {
   id: string;
   type: string;
@@ -11,15 +14,20 @@ export interface OutboxRow {
  * taking the same row. The queue job id is the row id, so if the process dies after enqueueing but before the
  * status update commits, the next pass enqueues the same id again and the queue ignores the duplicate.
  */
-export async function relayOnce(pool: Pool, enqueue: (rows: OutboxRow[]) => Promise<void>, batch = 50): Promise<number> {
+export async function relayOnce(
+  pool: Pool,
+  enqueue: (rows: OutboxRow[]) => Promise<void>,
+  opts: { batch?: number; types?: string[] } = {},
+): Promise<number> {
+  const { batch = 50, types = KNOWN_TYPES } = opts;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query<OutboxRow>(
       `SELECT id, type, payload FROM outbox_events
-       WHERE status = 'PENDING' AND available_at <= now()
+       WHERE status = 'PENDING' AND available_at <= now() AND type = ANY($2::text[])
        ORDER BY created_at, id LIMIT $1 FOR UPDATE SKIP LOCKED`,
-      [batch],
+      [batch, types],
     );
     if (rows.length > 0) {
       await enqueue(rows);
@@ -36,11 +44,11 @@ export async function relayOnce(pool: Pool, enqueue: (rows: OutboxRow[]) => Prom
 }
 
 /** Events handed to the queue but never finished (queue wiped, worker killed) go back to PENDING. */
-export async function requeueStale(pool: Pool, olderThanSeconds: number): Promise<number> {
+export async function requeueStale(pool: Pool, olderThanSeconds: number, types: string[] = KNOWN_TYPES): Promise<number> {
   const r = await pool.query(
     `UPDATE outbox_events SET status = 'PENDING', updated_at = now()
-     WHERE status = 'DISPATCHED' AND updated_at < now() - make_interval(secs => $1)`,
-    [olderThanSeconds],
+     WHERE status = 'DISPATCHED' AND updated_at < now() - make_interval(secs => $1) AND type = ANY($2::text[])`,
+    [olderThanSeconds, types],
   );
   return r.rowCount ?? 0;
 }

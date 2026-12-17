@@ -4,7 +4,7 @@ const labels = (perms: string[]) => visibleNav(perms).map((i) => i.label);
 
 describe("sidebar visibility (convenience only; the API enforces the same permissions)", () => {
   it("a trainer sees only what they can use", () => {
-    expect(labels(["dashboard:read", "session:read", "attendance:read", "attendance:write"])).toEqual(["Dashboard", "Training Sessions", "Attendance"]);
+    expect(labels(["dashboard:read", "session:read", "attendance:read", "attendance:write"])).toEqual(["Dashboard", "Training Sessions", "Assistant", "Attendance"]);
   });
   it("finance gets Finance and Reports through the either-or rule, but not operations screens", () => {
     const l = labels(["dashboard:read", "company:read", "invoice:read", "report:finance"]);

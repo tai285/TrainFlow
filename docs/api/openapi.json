@@ -11,6 +11,104 @@
     }
   ],
   "paths": {
+    "/api/v1/ai/assistant": {
+      "post": {
+        "operationId": "AssistantController_ask",
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "POST /ai/assistant",
+        "description": "Requires: dashboard:read.",
+        "x-permissions": [
+          "dashboard:read"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "401": {
+            "$ref": "#/components/responses/NotSignedIn"
+          },
+          "403": {
+            "$ref": "#/components/responses/MissingPermission"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/assistant/tools": {
+      "get": {
+        "operationId": "AssistantController_tools",
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "GET /ai/assistant/tools",
+        "description": "Requires: dashboard:read.",
+        "x-permissions": [
+          "dashboard:read"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NotSignedIn"
+          },
+          "403": {
+            "$ref": "#/components/responses/MissingPermission"
+          }
+        }
+      }
+    },
     "/api/v1/ai/email-extractions": {
       "get": {
         "operationId": "AiController_list",

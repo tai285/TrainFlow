@@ -15,10 +15,13 @@ const pool = new pg.Pool({ connectionString: cfg.databaseUrl, max: 8 });
 const redis: ReturnType<typeof createRedis>[] = [];
 const connect = () => { const r = createRedis(cfg.redisUrl); redis.push(r); return r; };
 
+// Tests use their own event type, so a real worker running on the same database can never pick their events up (and they never pick its).
+const TYPE = `email.test.${RUN}`;
+const opts = (batch?: number) => ({ types: [TYPE], ...(batch ? { batch } : {}) });
 const payload = (n: string, over: Record<string, unknown> = {}) => ({ to: `${TAG}-${n}@example.test`, subject: `Hello ${TAG} ${n}`, body: 'Body text', link: '/requests/abc', ...over });
 async function addEvent(p: unknown): Promise<string> {
   const id = randomUUID();
-  await pool.query(`INSERT INTO outbox_events (id, type, payload) VALUES ($1, 'email.send', $2::jsonb)`, [id, JSON.stringify(p)]);
+  await pool.query(`INSERT INTO outbox_events (id, type, payload) VALUES ($1, $3, $2::jsonb)`, [id, JSON.stringify(p), TYPE]);
   return id;
 }
 const status = async (id: string) => (await pool.query(`SELECT status, attempts, last_error FROM outbox_events WHERE id = $1`, [id])).rows[0] as { status: string; attempts: number; last_error: string | null };
@@ -62,7 +65,7 @@ describe('worker (real Postgres and Redis)', () => {
       await c.query('ALTER TABLE email_log DISABLE TRIGGER email_log_immutable_trg');
       await c.query(`DELETE FROM email_log WHERE to_address LIKE $1`, [`${TAG}%`]);
       await c.query('ALTER TABLE email_log ENABLE TRIGGER email_log_immutable_trg');
-      await c.query(`DELETE FROM outbox_events WHERE payload->>'to' LIKE $1`, [`${TAG}%`]);
+      await c.query(`DELETE FROM outbox_events WHERE payload->>'to' LIKE $1 OR type = $2`, [`${TAG}%`, TYPE]);
       await c.query('COMMIT');
     } finally { c.release(); }
     for (const r of redis) r.disconnect();
@@ -74,13 +77,13 @@ describe('worker (real Postgres and Redis)', () => {
     startWorker(name, new LogTransport(pool));
     const id = await addEvent(payload('a'));
     const enqueue = enqueuer(q);
-    expect(await relayOnce(pool, enqueue)).toBeGreaterThanOrEqual(1);
+    expect(await relayOnce(pool, enqueue, opts())).toBeGreaterThanOrEqual(1);
     await until(async () => (await status(id)).status === 'PROCESSED');
     const rows = await mails(id);
     expect(rows).toHaveLength(1);
     expect(rows[0].to_address).toBe(`${TAG}-a@example.test`);
     expect(rows[0].body).toContain('Open: https://trainflow.example/requests/abc');
-    expect(await relayOnce(pool, enqueue)).toBe(0);
+    expect(await relayOnce(pool, enqueue, opts())).toBe(0);
     expect(await mails(id)).toHaveLength(1);
   });
 
@@ -88,7 +91,7 @@ describe('worker (real Postgres and Redis)', () => {
     const ids = await Promise.all(Array.from({ length: 12 }, (_, i) => addEvent(payload(`c${i}`))));
     const seen: string[] = [];
     const enqueue = async (rows: { id: string }[]) => { await new Promise((r) => setTimeout(r, 50)); seen.push(...rows.map((r) => r.id)); };
-    await Promise.all(Array.from({ length: 4 }, () => relayOnce(pool, enqueue, 5)));
+    await Promise.all(Array.from({ length: 4 }, () => relayOnce(pool, enqueue, opts(5))));
     const mine = seen.filter((s) => ids.includes(s));
     expect(new Set(mine).size).toBe(mine.length); // no duplicates
     for (const id of mine) expect((await status(id)).status).toBe('DISPATCHED');
@@ -96,7 +99,16 @@ describe('worker (real Postgres and Redis)', () => {
 
   it('a rolled-back relay leaves events PENDING for the next pass', async () => {
     const id = await addEvent(payload('rb'));
-    await expect(relayOnce(pool, async () => { throw new Error('queue down'); })).rejects.toThrow('queue down');
+    await expect(relayOnce(pool, async () => { throw new Error('queue down'); }, opts())).rejects.toThrow('queue down');
+    expect((await status(id)).status).toBe('PENDING');
+  });
+
+  it('leaves event types it does not know alone, so several systems can share one outbox', async () => {
+    const id = randomUUID();
+    await pool.query(`INSERT INTO outbox_events (id, type, payload) VALUES ($1, $2, $3::jsonb)`, [id, `other.${RUN}`, JSON.stringify(payload('other'))]);
+    const taken: string[] = [];
+    await relayOnce(pool, async (rows) => { taken.push(...rows.map((r) => r.id)); }); // default: only the types this worker owns
+    expect(taken).not.toContain(id);
     expect((await status(id)).status).toBe('PENDING');
   });
 
@@ -115,7 +127,7 @@ describe('worker (real Postgres and Redis)', () => {
     startWorker(name, { name: 'broken', send: () => { calls++; throw new Error('smtp down'); } });
     const id = await addEvent(payload('f'));
     const retry: RetryPolicy = { attempts: 3, backoffMs: 50 };
-    await relayOnce(pool, enqueuer(q, retry));
+    await relayOnce(pool, enqueuer(q, retry), opts());
     await until(async () => (await status(id)).status === 'FAILED');
     expect(calls).toBe(3);
     expect(await mails(id)).toHaveLength(0);
@@ -130,7 +142,7 @@ describe('worker (real Postgres and Redis)', () => {
     let calls = 0;
     startWorker(name, { name: 'flaky', send: (e, m) => (++calls < 2 ? Promise.reject(new Error('blip')) : real.send(e, m)) });
     const id = await addEvent(payload('r'));
-    await relayOnce(pool, enqueuer(q, { attempts: 4, backoffMs: 50 }));
+    await relayOnce(pool, enqueuer(q, { attempts: 4, backoffMs: 50 }), opts());
     await until(async () => (await status(id)).status === 'PROCESSED');
     expect(await mails(id)).toHaveLength(1);
     expect((await status(id)).attempts).toBe(2);
@@ -141,7 +153,7 @@ describe('worker (real Postgres and Redis)', () => {
     let calls = 0;
     startWorker(name, { name: 'counting', send: () => { calls++; return Promise.resolve(); } });
     const id = await addEvent(payload('bad', { to: `${TAG} not an address` }));
-    await relayOnce(pool, enqueuer(q, { attempts: 5, backoffMs: 50 }));
+    await relayOnce(pool, enqueuer(q, { attempts: 5, backoffMs: 50 }), opts());
     await until(async () => (await status(id)).status === 'FAILED');
     expect(calls).toBe(0);
     expect((await status(id)).last_error).toContain('Invalid recipient');
@@ -152,7 +164,7 @@ describe('worker (real Postgres and Redis)', () => {
     const fresh = await addEvent(payload('fresh'));
     await pool.query(`UPDATE outbox_events SET status = 'DISPATCHED', updated_at = now() - interval '10 minutes' WHERE id = $1`, [stale]);
     await pool.query(`UPDATE outbox_events SET status = 'DISPATCHED', updated_at = now() WHERE id = $1`, [fresh]);
-    await requeueStale(pool, 300);
+    await requeueStale(pool, 300, [TYPE]);
     expect((await status(stale)).status).toBe('PENDING');
     expect((await status(fresh)).status).toBe('DISPATCHED');
   });

@@ -20,6 +20,7 @@ Next.js · NestJS 12 · TypeScript · PostgreSQL · Prisma 7 · Redis · BullMQ 
 - Phase 9: sign-in lockout, public-check rate limit, security headers (done)
 - Phase 10: realistic demo dataset (`seed:demo`) (done)
 - Phase 11: approved requests become sessions, generated OpenAPI reference, web component tests (done)
+- Phase 12: assistant with read-only, permission-checked tools (done; offline keyword planner, no real model)
 - Not built yet: real SMTP
 
 ## Repository layout
@@ -75,4 +76,4 @@ wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 - [Business requirements](docs/requirements/business-requirements.md)
 - [ERD](docs/database/erd.md)
 - [Solution proposals](docs/architecture/solution-proposals.md)
-- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md), [users and notifications](docs/decisions/ADR-007-users-and-notifications.md), [AI extraction](docs/decisions/ADR-008-ai-email-extraction.md), [outbox and worker](docs/decisions/ADR-009-outbox-worker.md), [rate limits and headers](docs/decisions/ADR-010-rate-limits-and-headers.md)
+- ADRs: [database](docs/decisions/ADR-001-database.md), [queue](docs/decisions/ADR-002-queue.md), [auth](docs/decisions/ADR-003-authentication.md), [reference numbers](docs/decisions/ADR-004-reference-numbers.md), [approval workflow](docs/decisions/ADR-005-approval-workflow.md), [finance](docs/decisions/ADR-006-finance.md), [users and notifications](docs/decisions/ADR-007-users-and-notifications.md), [AI extraction](docs/decisions/ADR-008-ai-email-extraction.md), [outbox and worker](docs/decisions/ADR-009-outbox-worker.md), [rate limits and headers](docs/decisions/ADR-010-rate-limits-and-headers.md), [assistant](docs/decisions/ADR-011-assistant.md)
