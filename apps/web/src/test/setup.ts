@@ -7,3 +7,7 @@ vi.stubGlobal("ResizeObserver", RO);
 Element.prototype.scrollIntoView = () => {};
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => {};
+
+// No test should open a real socket; the notification bell connects on mount.
+class IdleWebSocket { onmessage = null; onclose = null; close() {} }
+vi.stubGlobal("WebSocket", IdleWebSocket);

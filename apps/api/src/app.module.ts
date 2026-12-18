@@ -18,6 +18,7 @@ import { UsersModule } from './users/users.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { ActivityModule } from './activity/activity.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 import { RateLimitModule } from './common/rate-limit.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -47,6 +48,7 @@ import { TrainersModule } from './trainers/trainers.module.js';
     NotificationsModule,
     AiModule,
     ActivityModule,
+    RealtimeModule,
     OpenApiModule,
   ],
   controllers: [HealthController],

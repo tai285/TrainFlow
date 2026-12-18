@@ -10,6 +10,7 @@ import {
 import { api } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
 import type { Paged } from "@/lib/types";
+import { useNotificationSocket } from "./use-notification-socket";
 
 interface Notification {
   id: string;
@@ -24,16 +25,19 @@ interface Notification {
 export function NotificationsBell() {
   const router = useRouter();
   const qc = useQueryClient();
-  // A light poll is enough for in-app messages; no websocket needed.
+  // New notifications arrive over a WebSocket. Polling stays as the safety net: quick while the socket is down,
+  // slow while it is live.
+  const live = useNotificationSocket();
+  const pollMs = live ? 120_000 : 30_000;
   const count = useQuery({
     queryKey: ["notifications", "count"],
     queryFn: () => api<{ count: number }>("/notifications/unread-count"),
-    refetchInterval: 30_000,
+    refetchInterval: pollMs,
   });
   const list = useQuery({
     queryKey: ["notifications", "list"],
     queryFn: () => api<Paged<Notification>>("/notifications", { query: { pageSize: 8 } }),
-    refetchInterval: 30_000,
+    refetchInterval: pollMs,
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["notifications"] });
   const read = useMutation({ mutationFn: (id: string) => api(`/notifications/${id}/read`, { method: "POST" }), onSuccess: refresh });
