@@ -1,0 +1,29 @@
+{
+  "name": "trainflow",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "pnpm --filter api lint && pnpm --filter web lint",
+    "typecheck": "pnpm --filter api exec tsc --noEmit -p tsconfig.json && pnpm --filter worker typecheck && pnpm --filter web typecheck",
+    "build": "pnpm --filter api build && pnpm --filter web build",
+    "test": "pnpm --filter api test && pnpm --filter worker test && pnpm --filter web test && pnpm --filter api test:e2e",
+    "verify": "pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "verify:wsl": "wsl bash scripts/wsl-test.sh",
+    "erd": "node scripts/generate-erd.mjs"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "argon2",
+      "esbuild",
+      "prisma",
+      "@prisma/engines",
+      "@prisma/client",
+      "sharp",
+      "unrs-resolver"
+    ]
+  }
+}

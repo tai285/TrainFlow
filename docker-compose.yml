@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: trainflow
+      POSTGRES_PASSWORD: trainflow
+      POSTGRES_DB: trainflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trainflow -d trainflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---- Application containers. Start with:  docker compose --profile app up -d --build --wait ----
+  migrate:
+    profiles: ["app"]
+    image: trainflow-api:local
+    working_dir: /repo/apps/api
+    command: sh -c "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/tsx prisma/seed.ts"
+    environment:
+      DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    profiles: ["app"]
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: trainflow-api:local
+    environment:
+      DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
+      REDIS_URL: redis://redis:6379
+      PUBLIC_WEB_URL: http://localhost:3100
+    ports:
+      - "127.0.0.1:4001:4000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    profiles: ["app"]
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    image: trainflow-worker:local
+    environment:
+      DATABASE_URL: postgresql://trainflow:trainflow@postgres:5432/trainflow?schema=public
+      REDIS_URL: redis://redis:6379
+      PUBLIC_WEB_URL: http://localhost:3100
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: { API_ORIGIN: "http://api:4000" }
+    image: trainflow-web:local
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:

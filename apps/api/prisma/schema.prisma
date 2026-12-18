@@ -1,0 +1,727 @@
+// TrainFlow database schema. See docs/database/erd.md for the design notes.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Access control ----------
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique // ADMIN, OPERATIONS, MANAGER, FINANCE, TRAINER
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique // e.g. "company:write", "invoice:read"
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+// Many-to-many join: which role holds which permission.
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ---------- Users and sessions ----------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique // always stored lowercase (enforced in service)
+  fullName     String   @map("full_name")
+  passwordHash String   @map("password_hash")
+  isActive     Boolean  @default(true) @map("is_active")
+  roleId       String   @map("role_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  role                 Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sessions             Session[]
+  createdCompanies     Company[]
+  trainerProfile       Trainer?
+  auditLogs            AuditLog[]
+  requestsCreated      TrainingRequest[] @relation("RequestCreator")
+  approvalsDecided     ApprovalStep[]
+  attendanceMarked     Attendance[]
+  certificatesIssued   Certificate[]
+  invoicesCreated      Invoice[]
+  paymentsRecorded     Payment[]
+  notifications        Notification[]
+  aiExtractionsMade    AiExtraction[]    @relation("AiExtractionCreator")
+  aiExtractionsDecided AiExtraction[]    @relation("AiExtractionDecider")
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// Server-side session. The browser holds a random token in an HTTP-only cookie;
+// we store only its SHA-256 hash, so a database leak cannot be replayed as logins.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ---------- Companies (client organisations) ----------
+
+enum CompanyStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Company {
+  id             String        @id @default(uuid()) @db.Uuid
+  reference      String        @unique // COM-000001, from company_ref_seq (see ADR-004)
+  name           String
+  registrationNo String?       @unique @map("registration_no") // unique only when supplied
+  industry       String?
+  email          String?
+  phone          String?
+  address        String?
+  status         CompanyStatus @default(ACTIVE)
+  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdById    String?       @map("created_by_id") @db.Uuid
+
+  createdBy     User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  contacts      CompanyContact[]
+  participants  Participant[]
+  sessions      TrainingSession[]
+  requests      TrainingRequest[]
+  invoices      Invoice[]
+  aiExtractions AiExtraction[]
+
+  @@index([status])
+  @@index([name])
+  @@map("companies")
+}
+
+// A company may have several contact people.
+model CompanyContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  name      String
+  email     String?
+  phone     String?
+  jobTitle  String?  @map("job_title")
+  isPrimary Boolean  @default(false) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("company_contacts")
+}
+
+// ---------- Audit trail (append-only; enforced by a DB trigger) ----------
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String // CREATE, UPDATE, ARCHIVE, RESTORE ...
+  entity    String // "Company", "CompanyContact" ...
+  entityId  String   @map("entity_id")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId, createdAt])
+  @@index([userId])
+  @@map("audit_logs")
+}
+
+// ---------- Courses and categories ----------
+
+enum CourseStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model CourseCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  courses Course[]
+
+  @@map("course_categories")
+}
+
+// A course is the catalogue entry ("Excel Advanced"); dated deliveries are TrainingSessions.
+model Course {
+  id              String       @id @default(uuid()) @db.Uuid
+  reference       String       @unique // CRS-000001
+  code            String       @unique // short business code, e.g. XL-ADV
+  name            String
+  categoryId      String       @map("category_id") @db.Uuid
+  description     String?
+  objectives      String? // learning objectives
+  durationDays    Int          @map("duration_days")
+  feeSen          Int          @map("fee_sen") // per participant, integer sen
+  minParticipants Int          @default(1) @map("min_participants")
+  maxParticipants Int          @map("max_participants")
+  status          CourseStatus @default(ACTIVE)
+  archivedAt      DateTime?    @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category      CourseCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sessions      TrainingSession[]
+  requests      TrainingRequest[]
+  aiExtractions AiExtraction[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@map("courses")
+}
+
+// ---------- Trainers ----------
+
+enum TrainerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Trainer {
+  id             String        @id @default(uuid()) @db.Uuid
+  reference      String        @unique // TRN-000001
+  fullName       String        @map("full_name")
+  email          String        @unique
+  phone          String?
+  expertise      String[] // e.g. {"Excel","Data Analytics"}
+  qualifications String?
+  dailyRateSen   Int           @default(0) @map("daily_rate_sen")
+  status         TrainerStatus @default(ACTIVE)
+  userId         String?       @unique @map("user_id") @db.Uuid // login account, if the trainer has one
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assignments    TrainerAssignment[]
+  unavailability TrainerUnavailability[]
+
+  @@map("trainers")
+}
+
+// Date ranges when a trainer cannot teach (leave, other commitments).
+model TrainerUnavailability {
+  id        String   @id @default(uuid()) @db.Uuid
+  trainerId String   @map("trainer_id") @db.Uuid
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId, startsOn, endsOn])
+  @@map("trainer_unavailability")
+}
+
+// ---------- Participants ----------
+
+enum ParticipantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Participant {
+  id         String            @id @default(uuid()) @db.Uuid
+  reference  String            @unique // PAR-000001
+  companyId  String            @map("company_id") @db.Uuid
+  fullName   String            @map("full_name")
+  email      String? // unique case-insensitively when present (partial index in migration)
+  phone      String?
+  jobTitle   String?           @map("job_title")
+  department String?
+  status     ParticipantStatus @default(ACTIVE)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  enrolments Enrolment[]
+
+  @@index([companyId])
+  @@index([fullName])
+  @@map("participants")
+}
+
+// ---------- Training sessions ----------
+
+enum DeliveryMode {
+  IN_PERSON
+  ONLINE
+}
+
+enum SessionStatus {
+  DRAFT
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model TrainingSession {
+  id           String        @id @default(uuid()) @db.Uuid
+  reference    String        @unique // SES-000001
+  courseId     String        @map("course_id") @db.Uuid
+  companyId    String?       @map("company_id") @db.Uuid // set for in-house sessions run for one client
+  startsAt     DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt       DateTime      @map("ends_at") @db.Timestamptz(6)
+  deliveryMode DeliveryMode  @default(IN_PERSON) @map("delivery_mode")
+  venue        String?
+  onlineUrl    String?       @map("online_url")
+  capacity     Int
+  status       SessionStatus @default(DRAFT)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course       Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  company      Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  assignments  TrainerAssignment[]
+  enrolments   Enrolment[]
+  attendance   Attendance[]
+  certificates Certificate[]
+  invoices     Invoice[]
+  request      TrainingRequest?
+
+  @@index([courseId])
+  @@index([startsAt])
+  @@index([status])
+  @@map("training_sessions")
+}
+
+model TrainerAssignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  trainerId String   @map("trainer_id") @db.Uuid
+  feeSen    Int      @default(0) @map("fee_sen")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  trainer Trainer         @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, trainerId])
+  @@index([trainerId])
+  @@map("trainer_assignments")
+}
+
+// ---------- Enrolments ----------
+
+enum EnrolmentStatus {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+  COMPLETED
+}
+
+model Enrolment {
+  id            String          @id @default(uuid()) @db.Uuid
+  reference     String          @unique // ENR-000001
+  sessionId     String          @map("session_id") @db.Uuid
+  participantId String          @map("participant_id") @db.Uuid
+  status        EnrolmentStatus
+  createdById   String?         @map("created_by_id") @db.Uuid
+  cancelledAt   DateTime?       @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById String?         @map("cancelled_by_id") @db.Uuid
+  cancelReason  String?         @map("cancel_reason")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session     TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  participant Participant     @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  attendance  Attendance?
+  certificate Certificate?
+
+  @@index([sessionId, status])
+  @@index([participantId])
+  @@map("enrolments")
+}
+
+// ---------- Training requests and approvals ----------
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum RequestSource {
+  MANUAL
+  AI_EMAIL
+}
+
+enum ApprovalStepStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SKIPPED // never reached because an earlier step rejected, or the request was cancelled
+}
+
+// A client's ask for training. The course is optional because an emailed request
+// may describe a topic that is not in the catalogue yet.
+model TrainingRequest {
+  id               String        @id @default(uuid()) @db.Uuid
+  reference        String        @unique // REQ-000001
+  companyId        String        @map("company_id") @db.Uuid
+  courseId         String?       @map("course_id") @db.Uuid
+  topic            String
+  participantCount Int           @map("participant_count")
+  preferredStart   DateTime?     @map("preferred_start") @db.Date
+  preferredEnd     DateTime?     @map("preferred_end") @db.Date
+  deliveryMode     DeliveryMode  @default(IN_PERSON) @map("delivery_mode")
+  venue            String?
+  notes            String?
+  estimatedFeeSen  Int?          @map("estimated_fee_sen") // course fee x headcount, integer sen
+  source           RequestSource @default(MANUAL)
+  status           RequestStatus @default(DRAFT)
+  createdById      String        @map("created_by_id") @db.Uuid
+  submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  decidedAt        DateTime?     @map("decided_at") @db.Timestamptz(6)
+  sessionId        String?       @unique @map("session_id") @db.Uuid // set once an approved request has been scheduled
+  cancelReason     String?       @map("cancel_reason")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  course       Course?          @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  steps        ApprovalStep[]
+  aiExtraction AiExtraction?
+  session      TrainingSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("training_requests")
+}
+
+// The configurable approval chain. Editing it never changes requests already in flight,
+// because submitting a request copies the active steps into approval_steps.
+model ApprovalStepTemplate {
+  id        String @id @default(uuid()) @db.Uuid
+  stepOrder Int    @unique @map("step_order")
+  name      String
+  roleName  String @map("role_name") // who may decide: this role (admins may always decide)
+
+  @@map("approval_step_templates")
+}
+
+model ApprovalStep {
+  id          String             @id @default(uuid()) @db.Uuid
+  requestId   String             @map("request_id") @db.Uuid
+  stepOrder   Int                @map("step_order")
+  name        String
+  roleName    String             @map("role_name")
+  status      ApprovalStepStatus @default(PENDING)
+  decidedById String?            @map("decided_by_id") @db.Uuid
+  comment     String?
+  decidedAt   DateTime?          @map("decided_at") @db.Timestamptz(6)
+
+  request   TrainingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  decidedBy User?           @relation(fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, stepOrder])
+  @@index([status])
+  @@map("approval_steps")
+}
+
+// ---------- Attendance ----------
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  EXCUSED
+}
+
+// One row per enrolment. Corrections update the row; the audit log keeps the history.
+model Attendance {
+  id          String           @id @default(uuid()) @db.Uuid
+  sessionId   String           @map("session_id") @db.Uuid
+  enrolmentId String           @unique @map("enrolment_id") @db.Uuid
+  status      AttendanceStatus
+  note        String?
+  markedById  String           @map("marked_by_id") @db.Uuid
+  markedAt    DateTime         @default(now()) @map("marked_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  enrolment Enrolment       @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  markedBy  User            @relation(fields: [markedById], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("attendance")
+}
+
+// ---------- Certificates ----------
+
+enum CertificateStatus {
+  ISSUED
+  REVOKED
+}
+
+// Names and titles are copied at issue time: a certificate must keep saying what it said
+// even if the participant or course is edited later. Revoking keeps the row.
+model Certificate {
+  id               String            @id @default(uuid()) @db.Uuid
+  reference        String            @unique // CER-000001
+  verificationCode String            @unique @map("verification_code")
+  enrolmentId      String            @unique @map("enrolment_id") @db.Uuid
+  sessionId        String            @map("session_id") @db.Uuid
+  participantName  String            @map("participant_name")
+  companyName      String            @map("company_name")
+  courseName       String            @map("course_name")
+  courseCode       String            @map("course_code")
+  sessionStart     DateTime          @map("session_start") @db.Timestamptz(6)
+  sessionEnd       DateTime          @map("session_end") @db.Timestamptz(6)
+  status           CertificateStatus @default(ISSUED)
+  issuedById       String            @map("issued_by_id") @db.Uuid
+  issuedAt         DateTime          @default(now()) @map("issued_at") @db.Timestamptz(6)
+  revokedAt        DateTime?         @map("revoked_at") @db.Timestamptz(6)
+  revokedById      String?           @map("revoked_by_id") @db.Uuid
+  revokeReason     String?           @map("revoke_reason")
+
+  enrolment Enrolment       @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  issuedBy  User            @relation(fields: [issuedById], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@map("certificates")
+}
+
+// ---------- Finance ----------
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CHEQUE
+  CASH
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  RECORDED
+  REVERSED
+}
+
+// Money is integer sen. totalSen = subtotalSen + taxSen, both fixed when the invoice is issued.
+// paidSen is kept in step with the payments inside the same transaction (row lock on the invoice).
+model Invoice {
+  id          String        @id @default(uuid()) @db.Uuid
+  reference   String        @unique // INV-000001
+  companyId   String        @map("company_id") @db.Uuid
+  sessionId   String?       @map("session_id") @db.Uuid
+  status      InvoiceStatus @default(DRAFT)
+  taxRateBp   Int           @default(0) @map("tax_rate_bp") // basis points: 800 = 8%
+  subtotalSen Int           @default(0) @map("subtotal_sen")
+  taxSen      Int           @default(0) @map("tax_sen")
+  totalSen    Int           @default(0) @map("total_sen")
+  paidSen     Int           @default(0) @map("paid_sen")
+  dueDate     DateTime?     @map("due_date") @db.Date
+  notes       String?
+  issuedAt    DateTime?     @map("issued_at") @db.Timestamptz(6)
+  voidedAt    DateTime?     @map("voided_at") @db.Timestamptz(6)
+  voidReason  String?       @map("void_reason")
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  session   TrainingSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  createdBy User             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  lines     InvoiceLine[]
+  payments  Payment[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([sessionId])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id           String @id @default(uuid()) @db.Uuid
+  invoiceId    String @map("invoice_id") @db.Uuid
+  position     Int
+  description  String
+  quantity     Int
+  unitPriceSen Int    @map("unit_price_sen")
+  amountSen    Int    @map("amount_sen") // quantity x unitPriceSen, stored so it never drifts
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, position])
+  @@map("invoice_lines")
+}
+
+// Payments are never edited or deleted. A mistake is reversed, and the reversal is itself on record.
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  reference     String        @unique // PAY-000001
+  invoiceId     String        @map("invoice_id") @db.Uuid
+  amountSen     Int           @map("amount_sen")
+  method        PaymentMethod
+  paidOn        DateTime      @map("paid_on") @db.Date
+  note          String?
+  status        PaymentStatus @default(RECORDED)
+  recordedById  String        @map("recorded_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  reversedAt    DateTime?     @map("reversed_at") @db.Timestamptz(6)
+  reversedById  String?       @map("reversed_by_id") @db.Uuid
+  reverseReason String?       @map("reverse_reason")
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recordedBy User    @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("payments")
+}
+
+// ---------- Notifications ----------
+
+// In-app messages. Written in the same transaction as the event they describe, so there is
+// never a notification for something that rolled back. Read state is a timestamp, rows are kept.
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String // REQUEST_SUBMITTED, REQUEST_APPROVED ...
+  title     String
+  body      String?
+  link      String? // in-app path, e.g. /requests/<id>
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+// ---------- AI email extraction ----------
+
+enum AiExtractionStatus {
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+  FAILED
+}
+
+// The AI only ever proposes. A person reviews the proposal; accepting it creates an ordinary DRAFT request.
+// `extracted` is what passed schema validation. `issues` explains why a provider answer was refused (FAILED).
+model AiExtraction {
+  id                 String             @id @default(uuid()) @db.Uuid
+  provider           String
+  sourceText         String             @map("source_text")
+  extracted          Json?
+  issues             Json?
+  suggestedCompanyId String?            @map("suggested_company_id") @db.Uuid
+  suggestedCourseId  String?            @map("suggested_course_id") @db.Uuid
+  status             AiExtractionStatus
+  requestId          String?            @unique @map("request_id") @db.Uuid
+  rejectReason       String?            @map("reject_reason")
+  createdById        String             @map("created_by_id") @db.Uuid
+  decidedById        String?            @map("decided_by_id") @db.Uuid
+  decidedAt          DateTime?          @map("decided_at") @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  createdBy        User             @relation("AiExtractionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy        User?            @relation("AiExtractionDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  suggestedCompany Company?         @relation(fields: [suggestedCompanyId], references: [id], onDelete: Restrict)
+  suggestedCourse  Course?          @relation(fields: [suggestedCourseId], references: [id], onDelete: Restrict)
+  request          TrainingRequest? @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([createdById, createdAt])
+  @@map("ai_extractions")
+}
+
+// ---------- Transactional outbox and email log ----------
+
+enum OutboxStatus {
+  PENDING // written with the business change, not yet handed to the queue
+  DISPATCHED // handed to BullMQ
+  PROCESSED // the job finished
+  FAILED // gave up after all retries
+}
+
+// Written in the same transaction as the change that caused it, so an event exists if and only if the change committed.
+// The worker relays PENDING rows to BullMQ; the job id is the row id, so a repeat can never run twice.
+model OutboxEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  type        String // email.send
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  lastError   String?      @map("last_error")
+  availableAt DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  emailLog EmailLog?
+
+  @@index([status, availableAt])
+  @@map("outbox_events")
+}
+
+// What was "sent". In development the log transport writes here instead of talking to a mail server.
+// The unique outbox_event_id is what makes delivery idempotent: a retried job cannot create a second email.
+model EmailLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  outboxEventId String   @unique @map("outbox_event_id") @db.Uuid
+  toAddress     String   @map("to_address")
+  subject       String
+  body          String
+  transport     String
+  sentAt        DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+
+  outboxEvent OutboxEvent @relation(fields: [outboxEventId], references: [id], onDelete: Restrict)
+
+  @@index([toAddress, sentAt])
+  @@map("email_log")
+}

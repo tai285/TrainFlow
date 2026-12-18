@@ -1,0 +1,20 @@
+# Only the web app is exposed. The API is reachable inside the cluster only (the web app proxies /api/v1).
+# Terminate TLS here (and add HSTS at this layer); replace the host and the TLS secret.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: trainflow
+  namespace: trainflow
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [trainflow.example.com]
+      secretName: trainflow-tls
+  rules:
+    - host: trainflow.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { number: 3000 } }

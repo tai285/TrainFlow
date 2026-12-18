@@ -1,0 +1,32 @@
+# Safe to run more than one replica: relays use FOR UPDATE SKIP LOCKED and queue job ids equal outbox row ids.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: trainflow
+  labels: { app.kubernetes.io/name: worker, app.kubernetes.io/part-of: trainflow }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: worker }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: worker, app.kubernetes.io/part-of: trainflow }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      terminationGracePeriodSeconds: 30   # lets running jobs finish on SIGTERM
+      containers:
+        - name: worker
+          image: trainflow-worker:1.0.0   # replace with your registry path and tag
+          envFrom:
+            - configMapRef: { name: trainflow-config }
+            - secretRef: { name: trainflow-secrets }
+          # tsx writes a small cache under the temp directory, so a writable /tmp is provided.
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: tmp
+          emptyDir: {}

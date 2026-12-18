@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: trainflow
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - api.yaml
+  - worker.yaml
+  - web.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+# Not listed on purpose:
+#   secret.example.yaml  an example only; create the real Secret yourself
+#   migrate-job.yaml     run it once per release:  kubectl apply -f k8s/migrate-job.yaml && kubectl -n trainflow wait --for=condition=complete job/trainflow-migrate

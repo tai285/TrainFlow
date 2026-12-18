@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trainflow-config
+  namespace: trainflow
+data:
+  NODE_ENV: production
+  PORT: "4000"
+  # The public address people use; certificate and email links are built from it.
+  PUBLIC_WEB_URL: https://trainflow.example.com
+  EMAIL_FROM: "TrainFlow <no-reply@trainflow.example.com>"

@@ -1,0 +1,26 @@
+# Applies database migrations. Run it (and wait for it to complete) before rolling out a new api version.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trainflow-migrate
+  namespace: trainflow
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: trainflow-migrate }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: migrate
+          image: trainflow-api:1.0.0   # replace with your registry path and tag
+          workingDir: /repo/apps/api
+          command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+          envFrom:
+            - secretRef: { name: trainflow-secrets }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
