@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="TrainFlow">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="0.55" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+  <g opacity="0.12" fill="none" stroke="#fff" stroke-width="1.5">
+    <circle cx="1040" cy="60" r="150"/><circle cx="1040" cy="60" r="100"/><circle cx="1040" cy="60" r="50"/>
+    <circle cx="140" cy="300" r="120"/><circle cx="140" cy="300" r="70"/>
+  </g>
+  <!-- flow mark -->
+  <g transform="translate(80 92)" stroke="url(#accent)" stroke-width="6" stroke-linecap="round" fill="none">
+    <circle cx="10" cy="10" r="10" fill="#38bdf8" stroke="none"/>
+    <circle cx="70" cy="50" r="10" fill="#818cf8" stroke="none"/>
+    <circle cx="130" cy="10" r="10" fill="#a78bfa" stroke="none"/>
+    <path d="M18 14 L62 46 M78 46 L122 14"/>
+  </g>
+  <text x="80" y="214" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="800" fill="#fff" letter-spacing="-2">TrainFlow</text>
+  <text x="84" y="256" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="26" fill="#c7d2fe">AI-assisted training operations, from request to certificate</text>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#e0e7ff">
+    <rect x="820" y="150" width="130" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/><text x="885" y="175" text-anchor="middle">Requests</text>
+    <rect x="962" y="150" width="130" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/><text x="1027" y="175" text-anchor="middle">Approvals</text>
+    <rect x="820" y="198" width="130" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/><text x="885" y="223" text-anchor="middle">Sessions</text>
+    <rect x="962" y="198" width="130" height="38" rx="19" fill="#ffffff" fill-opacity="0.12"/><text x="1027" y="223" text-anchor="middle">Invoices</text>
+  </g>
+</svg>
