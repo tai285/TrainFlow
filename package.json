@@ -13,7 +13,9 @@
     "test": "pnpm --filter api test && pnpm --filter worker test && pnpm --filter web test && pnpm --filter api test:e2e",
     "verify": "pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "verify:wsl": "wsl bash scripts/wsl-test.sh",
-    "erd": "node scripts/generate-erd.mjs"
+    "erd": "node scripts/generate-erd.mjs",
+    "postman": "node scripts/postman.mjs",
+    "loadtest": "node scripts/loadtest.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -25,5 +27,8 @@
       "sharp",
       "unrs-resolver"
     ]
+  },
+  "devDependencies": {
+    "autocannon": "^9.0.0"
   }
 }

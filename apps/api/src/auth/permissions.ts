@@ -41,6 +41,7 @@ export const PERMISSIONS = [
   'payment:write',
   'report:operations',
   'report:finance',
+  'activity:read',
 ] as const;
 export type PermissionKey = (typeof PERMISSIONS)[number];
 
@@ -88,6 +89,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionKey[]> = {
     'approval:decide',
     'certificate:read',
     'report:operations',
+    'activity:read',
   ],
   FINANCE: [
     'dashboard:read',

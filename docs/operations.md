@@ -24,6 +24,7 @@ Run the checks in WSL (Ubuntu): `pnpm verify:wsl` (lint, typecheck, build, unit,
 |---|---|---|
 | `DATABASE_URL` | api, worker | PostgreSQL URL (required) |
 | `REDIS_URL` | worker (api optional) | Redis URL (worker requires it) |
+| `MONGO_URL` | api, worker (both optional) | MongoDB URL for the activity feed; without it the feed answers 503 and nothing else changes |
 | `PORT` | api | default 4000 |
 | `PUBLIC_WEB_URL` | api, worker | base URL used in certificate and email links |
 | `NODE_ENV` | api | `production` makes the session cookie `Secure` |
@@ -40,6 +41,19 @@ The API and worker validate their settings at start-up and stop with a readable 
 - Relays `outbox_events` (`PENDING`) to BullMQ every 2 s, retries with exponential backoff (5 attempts), parks failures as `FAILED` with the reason, and returns events stuck as `DISPATCHED` for 5 minutes to `PENDING`.
 - Inspect: `SELECT status, count(*) FROM outbox_events GROUP BY status;` and `SELECT * FROM email_log ORDER BY sent_at DESC;`. A `FAILED` row means a person should look (bad address, mail error in `last_error`).
 - Safe to run several workers: relays use `FOR UPDATE SKIP LOCKED` and job ids equal row ids.
+
+## Activity feed (MongoDB)
+- The worker copies `audit_logs` into the MongoDB `activity` collection about every 2 s, and re-reads the last 10 minutes every minute to catch late commits. See [ADR-012](decisions/ADR-012-activity-feed-and-realtime.md).
+- It is a rebuildable copy. To rebuild (for example after changing how summaries read): `db.activity.deleteMany({})` and `db.projection_state.deleteMany({})` in `mongosh`, and the worker refills it from Postgres.
+- Check: `docker compose exec mongo mongosh --quiet trainflow --eval 'db.activity.countDocuments()'`.
+
+## Live notifications (WebSocket)
+- The browser opens `/api/v1/ws` (same origin; the web app forwards the upgrade). The API pushes a "refresh" hint when Postgres reports a committed notification. If the socket is down the bell still polls.
+- A reverse proxy in front of the API must forward WebSocket upgrades (`Upgrade` and `Connection` headers).
+
+## Performance
+- `TRAINFLOW_PASSWORD=<demo password> node scripts/loadtest.mjs [baseUrl] [seconds] [connections]` runs a read-only load test. Results and the search-index measurements are in [performance.md](performance.md).
+- `pnpm postman` regenerates the Postman collection from the OpenAPI file.
 
 ## Troubleshooting
 - **403 on a new screen after a permission change**: role permissions live in the database; re-run `pnpm --filter api exec prisma db seed`.

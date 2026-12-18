@@ -8,6 +8,8 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// or postgresql:// URL'),
   PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
   REDIS_URL: z.string().regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL').optional(),
+  // Optional: the activity feed reads from MongoDB. Without it the feed reports "unavailable"; nothing else changes.
+  MONGO_URL: z.string().regex(/^mongodb(\+srv)?:\/\//, 'must be a mongodb:// or mongodb+srv:// URL').optional(),
 });
 export type Env = z.infer<typeof envSchema>;
 

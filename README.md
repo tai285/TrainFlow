@@ -10,6 +10,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 **One platform for the whole training lifecycle:** a client emails a request, it is approved, scheduled, delivered, certified and invoiced.
@@ -50,6 +51,9 @@ Real screens from the running stack, filled by the demo seed.
 | ✉️ **Reliable email** | Transactional outbox, BullMQ worker with retries and backoff, append-only delivery log. |
 | 🤖 **AI on a leash** | Email extraction and a chat assistant, both schema-validated and read-only. Offline providers; no real model connected. |
 | 🎓 **Certificates** | Issued per attendee, with a public, rate-limited verification page. |
+| ⚡ **Live notifications** | A WebSocket pushes a refresh hint the moment a notification commits (Postgres `LISTEN/NOTIFY`); the browser then fetches through the normal permission-checked API. |
+| 🕒 **Activity feed** | A MongoDB read model of the audit log, built by the worker: who did what, newest first, with cursor paging. Postgres stays the record of truth. |
+| 🚀 **Measured performance** | Trigram indexes made a specific search about 30x faster on 200,000 rows; load-test results are in the docs. |
 | 📊 **Reports and PDFs** | Operations and finance summaries, CSV export, invoice PDFs. |
 | 📚 **Documented** | Generated OpenAPI reference and ERD, eleven ADRs, security and operations notes. |
 
@@ -80,6 +84,10 @@ flowchart LR
   Worker["BullMQ worker<br/>apps/worker"] -- "polls outbox" --> PG
   Worker <--> Redis[("Redis")]
   Worker --> Mail["Email<br/>(dev log transport)"]
+  Worker -- "projects audit log" --> Mongo[("MongoDB<br/>activity feed")]
+  API -- "reads feed" --> Mongo
+  PG -. "NOTIFY on commit" .-> API
+  API -. "WebSocket hint" .-> Browser
 ```
 
 ### Why email never gets lost
@@ -108,7 +116,7 @@ Run the whole stack in containers:
 docker compose --profile app up -d --build --wait
 ```
 
-Open **http://localhost:3100**. This starts Postgres and Redis, applies migrations and seed data, then runs the API, the worker and the web app. The API health check is at http://127.0.0.1:4001/api/v1/health. Stop with `docker compose --profile app down` (data stays in the `pgdata` volume).
+Open **http://localhost:3100**. This starts Postgres, Redis and MongoDB, applies migrations and seed data, then runs the API, the worker and the web app. The API health check is at http://127.0.0.1:4001/api/v1/health. Stop with `docker compose --profile app down` (data stays in the `pgdata` volume).
 
 Fill the app with realistic sample data (safe to run twice; it goes through the API, so every rule applies):
 
@@ -170,7 +178,7 @@ Local use only. Every address is `<name>@trainflow.test`; the shared password is
 
 ```bash
 cp .env.example .env            # local placeholders only
-docker compose up -d --wait     # Postgres + Redis
+docker compose up -d --wait     # Postgres + Redis + MongoDB
 pnpm install
 pnpm --filter api exec prisma migrate deploy
 pnpm --filter api exec prisma db seed
@@ -195,7 +203,7 @@ Tests run inside WSL (Ubuntu), with Postgres from Docker reachable on localhost:
 wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 ```
 
-`pnpm verify` runs lint, typecheck, build, unit tests and e2e tests in one go. The last full run passed 428 tests: 92 API unit, 20 worker, 77 web and 239 API end-to-end.
+`pnpm verify` runs lint, typecheck, build, unit tests and e2e tests in one go. The last full run passed 460 tests: 92 API unit, 29 worker, 85 web and 254 API end-to-end.
 
 ## API conventions
 
@@ -222,6 +230,7 @@ wsl bash scripts/wsl-test.sh   # same as `pnpm verify` inside WSL
 | 11 | Approved requests become sessions, generated OpenAPI, web component tests | ✅ |
 | 12 | Assistant with read-only, permission-checked tools | ✅ offline keyword planner |
 | 13 | Docs set, non-root images, example Kubernetes manifests | ✅ manifests not applied |
+| 14 | MongoDB activity feed, WebSocket live notifications, trigram search indexes, load test, Postman collection | ✅ |
 
 **Not built yet:** real SMTP delivery and a real LLM provider.
 

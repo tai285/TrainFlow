@@ -18,6 +18,10 @@ What protects the system, where it is enforced, and what is **not** covered. Eac
 - API replies carry `nosniff`, frame denial, `no-referrer`, `no-store`, a locked-down CSP and no framework banner; the web app sends equivalent headers. CSV export neutralises spreadsheet formulas (`= + - @`). Email subjects are collapsed to one line; links in mail must be in-app paths.
 - The public certificate check shows no company and is limited to 60 requests a minute per address.
 
+## WebSocket
+- The live-notification socket ([ADR-012](decisions/ADR-012-activity-feed-and-realtime.md)) needs the session cookie (401 otherwise) and an `Origin` that matches the web app (403 otherwise), so another website cannot open a socket as a signed-in user. It carries only a "refresh" hint and never data; the client's own messages are ignored; at most five sockets per user; sockets close when the login ends.
+- The activity feed query is validated by schema and filters are values, never Mongo operators (tested with `$ne`-style input). The feed holds no before/after record contents.
+
 ## Integrity
 - Append-only `audit_logs`, `payments` and `email_log` (database triggers). Row locks and unique indexes stop double submits and races. Constraints tie state to data (for example an approved step must have a decider).
 
@@ -28,7 +32,8 @@ What protects the system, where it is enforced, and what is **not** covered. Eac
 - None in the repository. `.env` is ignored; `.env.example` holds local placeholders only. Demo passwords exist only in local seed data. Kubernetes manifests reference a Secret that you create yourself.
 
 ## Known gaps (honest list)
-- Rate-limit counters live in memory per API process (multiply by instance count); a shared store is the next step.
+- Rate-limit counters live in memory per API process (multiply by instance count); a shared store is the next step. The per-user WebSocket limit is also per process.
+- MongoDB in the compose file has no authentication (local use only, bound to 127.0.0.1). A real deployment needs credentials and TLS on `MONGO_URL`.
 - No script/style CSP (needs Next.js nonces) and no HSTS (belongs on the TLS terminator).
 - No second factor, no password-reset-by-email flow (an administrator resets), no forced change of temporary passwords.
 - Mail goes to a log transport, not a real mail server.
