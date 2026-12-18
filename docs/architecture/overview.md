@@ -1,6 +1,6 @@
 # Architecture overview
 
-TrainFlow is a **modular monolith** with a separate worker. One deployable API, one web app, one worker, PostgreSQL and Redis. The reasoning for staying a monolith is in [solution-proposals.md](solution-proposals.md).
+TrainFlow is a **modular monolith** with a separate worker. One deployable API, one web app, one worker, PostgreSQL and Redis, plus an optional MongoDB for the read-only activity feed. The reasoning for staying a monolith is in [solution-proposals.md](solution-proposals.md).
 
 ```mermaid
 flowchart LR
@@ -11,6 +11,10 @@ flowchart LR
   Worker["BullMQ worker (apps/worker)"] -->|"relay (SKIP LOCKED)"| PG
   Worker <--> Redis[("Redis / BullMQ")]
   Worker -->|"email (log transport)"| PG
+  Worker -->|"project audit_logs"| Mongo[("MongoDB activity feed")]
+  API -->|"read feed"| Mongo
+  PG -. "NOTIFY on commit" .-> API
+  API -. "WebSocket hint" .-> Browser
 ```
 
 ## Applications
@@ -18,10 +22,10 @@ flowchart LR
 |---|---|
 | `apps/web` | Next.js App Router UI. The browser only talks to this origin; `/api/v1/*` is rewritten to the API, so there is no CORS and the session cookie stays same-site. TanStack Query for server state, React Hook Form + Zod for forms, shadcn/Radix for components. |
 | `apps/api` | NestJS modular monolith (ESM). Controllers stay thin; business rules live in services. Prisma 7 with the pg adapter. Zod validates every external input. |
-| `apps/worker` | Relays the transactional outbox to BullMQ and delivers email. Plain `pg`, no ORM. |
+| `apps/worker` | Relays the transactional outbox to BullMQ and delivers email, and projects the audit log into the MongoDB activity feed. Plain `pg`, no ORM. |
 
 ## API modules
-`auth` (sessions, login lockout), `users`, `companies`, `participants`, `courses`, `trainers`, `sessions`, `enrolments`, `requests` (approval chain, scheduling), `attendance`, `certificates`, `finance` (invoices, payments, PDF), `reports` (JSON and CSV), `dashboard`, `notifications`, `ai` (email extraction, assistant), `audit`, `openapi`, `health`. Each module owns its routes, schemas, service and tests. Modules talk through services, never through each other's tables, except for read-only reporting.
+`auth` (sessions, login lockout), `users`, `companies`, `participants`, `courses`, `trainers`, `sessions`, `enrolments`, `requests` (approval chain, scheduling), `attendance`, `certificates`, `finance` (invoices, payments, PDF), `reports` (JSON and CSV), `dashboard`, `notifications` (with a WebSocket push in `realtime`), `activity` (MongoDB feed), `ai` (email extraction, assistant), `audit`, `openapi`, `health`. Each module owns its routes, schemas, service and tests. Modules talk through services, never through each other's tables, except for read-only reporting.
 
 ## Request path
 1. Global `AuthGuard` resolves the HTTP-only session cookie to a user and permissions (server-side session; only a hash of the token is stored).

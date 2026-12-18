@@ -2,7 +2,7 @@
 
 Status scale: **Not started** < **In progress** < **Implemented** < **Tested** (automated test run, evidence below) < **Verified** (also exercised in the running app).
 
-Last updated: 2026-12-17.
+Last updated: 2026-12-18.
 
 ## Modules
 
@@ -49,6 +49,9 @@ Last updated: 2026-12-17.
 | Playwright browser tests | Not started | Needs a browser download; not authorised yet |
 | Seed data (rich demo dataset) | Verified | `prisma/seed.ts` = roles, permissions, 6 users, categories. `pnpm --filter api seed:demo` fills a running API with 6 companies, 24 participants, 5 courses, 3 trainers, sessions in every state (2 completed with attendance and 15 certificates, 1 running with attendance outstanding, open with a waitlist, draft), 3 invoices (paid, part paid, overdue), requests at every approval stage and one AI proposal; goes only through the public API so all rules, audit and notifications apply; idempotent. Run against the containers: dashboard shows real numbers; all 290 tests still pass with it present |
 | Login lockout, public-verify rate limit, security headers | Verified | 5 failed sign-ins per address+account and 20 per account per 15 min -> 429 with Retry-After; unknown emails behave like wrong passwords; success clears; attacker address cannot lock the owner out elsewhere; verify 60/min per address; nosniff, frame deny, no-store, hidden framework header on the API; equivalent headers on the web app. 5 unit + 7 e2e; checked through the proxy on port 3100. ADR-010 |
+| MongoDB activity feed | Verified | Worker projects `audit_logs` into a MongoDB `activity` collection (idempotent upserts by audit id; a slower pass re-reads the last 10 minutes for late commits; indexes for the read patterns); `GET /api/v1/activity` with keyset paging, entity filters, `activity:read` (administrators and managers), 503 when Mongo is absent or down; no before/after contents copied. 9 worker tests on real Postgres + Mongo, 9 e2e (permissions, paging incl. timestamp ties, filter injection, 503s), 3 web tests; browser: Activity page on the container stack. ADR-012 |
+| Live notifications (WebSocket) | Verified | Trigger sends `pg_notify` (user id only) on commit; API forwards a refresh hint over `/api/v1/ws`; handshake needs the session cookie and a matching Origin, one-way socket, 5 per user, closes when the login ends. 6 e2e (refusals, commit-only delivery, rollback silent, only the right user, logout closes, client messages ignored), 5 web tests (reconnect backoff, cleanup); browser on the container stack through the Next proxy: bell went 7 to 8 in about 0.5 s with no reload |
+| Search indexes, load test, Postman | Verified | `pg_trgm` GIN indexes on participants and companies search columns: specific search p50 691 ms to 23 ms through the API on 200,000 rows (`EXPLAIN` 218 ms to 1.8 ms). `scripts/loadtest.mjs` ran 9 read endpoints at 20 connections with 0 errors. `pnpm postman` generates a 102-request collection from the OpenAPI file. See docs/performance.md. Not measured: soak tests, many writers, WebSocket connection capacity |
 | Env var validation | Tested | Zod schema checked at API start-up, never prints values; 4 unit. Web has none yet |
 
 ## Decisions
@@ -73,6 +76,7 @@ Last updated: 2026-12-17.
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 83 api unit + 20 worker + 72 web + 235 e2e = 410 passed, 0 failed, two consecutive runs with the worker container running (after the assistant; relays now handle only event types they own).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker + 67 web + 219 e2e = 374 passed, 0 failed, two earlier runs green (after the OpenAPI document and API reference page; e2e timeout raised to 20 s because Argon2 sign-ins can pass 5 s under load).
 - 2026-12-18 (WSL Ubuntu, `pnpm verify`): 69 api unit + 19 worker + 59 web + 209 e2e = 356 passed, 0 failed (after scheduling approved requests). Browser: approved demo request -> server refused a missing venue next to the field -> session SES created, linked from the request, history entry, button gone.
+- 2026-12-18 (WSL Ubuntu, `pnpm verify`): lint 0 errors, typecheck clean, builds OK, 92 api unit + 29 worker (9 new: activity projector on real Postgres and MongoDB) + 85 web (8 new) + 254 e2e (15 new: activity feed, WebSocket) = 460 passed, 0 failed. A first run failed one realtime test because other test files notified the shared demo accounts at the same moment; the test now uses private accounts.
 - 2026-12-17 (Windows): web `lint` 0 problems, `typecheck` clean, `build` succeeds. Web has no automated tests yet.
 
 ## Known issues / limitations
@@ -82,7 +86,7 @@ Last updated: 2026-12-17.
 - Dev servers run on Windows outside Docker; containers share the dev database.
 - `docs/database/erd.md` and `docs/api/openapi.json` are generated; regenerate them after schema or route changes.
 - No browser (Playwright) tests yet; the web app has component and library tests only.
-- Notifications are polled in the browser; email goes to the dev log transport, not a real mail server.
+- Notifications arrive live over a WebSocket (polling is the fallback); email goes to the dev log transport, not a real mail server.
 - Temporary passwords are not forced to change on first sign-in (no flag in the schema); the UI tells the admin to ask the person to change it.
 - Tests share the development database and run in parallel files, so cross-table totals are compared with a retry until two reads agree.
 - A new permission or role change needs `tsx prisma/seed.ts` to be re-run: role permissions live in the database. Without it the API answers 403 for the new routes.
