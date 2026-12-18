@@ -1,7 +1,9 @@
 import { resolve } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
+import { MongoClient } from 'mongodb';
 import pg from 'pg';
 import { createRedis, loadConfig } from './config.js';
+import { ensureActivityIndexes, projectOnce } from './projector.js';
 import { LogTransport } from './email.js';
 import { relayOnce, requeueStale } from './outbox.js';
 import { createQueue, createWorker, enqueuer } from './queue.js';
@@ -31,10 +33,30 @@ async function loop(every: number, name: string, fn: () => Promise<number>) {
   }
 }
 
+// The activity feed is optional: without MONGO_URL the worker only relays the outbox, as before.
+let mongo: MongoClient | null = null;
+const feedLoops: Promise<void>[] = [];
+if (cfg.mongoUrl) {
+  mongo = new MongoClient(cfg.mongoUrl, { serverSelectionTimeoutMS: 5000 });
+  const feedDb = mongo.db();
+  try {
+    await mongo.connect();
+    await ensureActivityIndexes(feedDb);
+    feedLoops.push(
+      loop(2000, 'activity projected', () => projectOnce(pool, feedDb)),
+      // Slower pass that re-reads the last minutes, for rows whose transaction committed late.
+      loop(60_000, 'activity re-checked', () => projectOnce(pool, feedDb, { overlapMs: 10 * 60_000 })),
+    );
+  } catch (e) {
+    log(`activity feed disabled: ${(e as Error).message}`);
+  }
+}
+
 log(`started (queue "${cfg.queueName}")`);
 const loops = [
   loop(2000, 'relayed', () => relayOnce(pool, enqueue)),
   loop(60_000, 'requeued stale', () => requeueStale(pool, 300)),
+  ...feedLoops,
 ];
 
 async function shutdown() {
@@ -44,6 +66,7 @@ async function shutdown() {
   await worker.close(); // lets running jobs finish
   await Promise.allSettled(loops);
   await queue.close();
+  await mongo?.close();
   queueRedis.disconnect();
   workerRedis.disconnect();
   await pool.end();

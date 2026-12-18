@@ -2,7 +2,7 @@
 // the API enforces the same permissions, so hiding a link is never the security.
 export type NavIcon =
   | "dashboard" | "companies" | "participants" | "courses" | "trainers" | "sessions"
-  | "enrolments" | "requests" | "approvals" | "ai" | "assistant" | "attendance" | "certificates" | "finance" | "reports" | "settings";
+  | "enrolments" | "requests" | "approvals" | "ai" | "assistant" | "attendance" | "certificates" | "finance" | "reports" | "activity" | "settings";
 
 export interface NavItem {
   label: string;
@@ -29,6 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Certificates", href: "/certificates", icon: "certificates", permission: "certificate:read", ready: true },
   { label: "Finance", href: "/finance", icon: "finance", permission: "invoice:read", ready: true },
   { label: "Reports", href: "/reports", icon: "reports", anyPermission: ["report:operations", "report:finance"], ready: true },
+  { label: "Activity", href: "/activity", icon: "activity", permission: "activity:read", ready: true },
   { label: "Users", href: "/settings", icon: "settings", permission: "user:manage", ready: true },
 ];
 

@@ -3,7 +3,7 @@
 import {
   BarChart3, BookOpen, Building2, CalendarDays, CheckSquare, ClipboardList, GraduationCap,
   FileText, LayoutDashboard, Braces, KeyRound, LogOut, Menu, Moon, Receipt, Settings, Sun, UserCheck, Users,
-  Award, MessageCircleQuestion, Sparkles, type LucideIcon,
+  Award, MessageCircleQuestion, Sparkles, Activity, type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, companies: Building2, participants: Users, courses: BookOpen,
   trainers: GraduationCap, sessions: CalendarDays, enrolments: ClipboardList, requests: FileText, assistant: MessageCircleQuestion, ai: Sparkles, approvals: CheckSquare,
-  attendance: UserCheck, certificates: Award, finance: Receipt, reports: BarChart3, settings: Settings,
+  attendance: UserCheck, certificates: Award, finance: Receipt, reports: BarChart3, activity: Activity, settings: Settings,
 };
 
 const ROLE_LABELS: Record<string, string> = {
